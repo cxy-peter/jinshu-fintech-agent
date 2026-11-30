@@ -27,3 +27,9 @@
 
 /* V11: bounded task detail views on desktop and mobile. */
 .wf-table{overflow-x:auto;max-width:100%}.wf-table table{width:100%;border-collapse:collapse;font-size:13px}.wf-table th,.wf-table td{padding:8px;text-align:left;border-bottom:1px solid #d7dfd9}#wf-result pre{max-height:400px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}#wf-result details{margin-top:12px}#wf-message{white-space:pre-wrap;overflow-wrap:anywhere}#wf-history button,#wf-queue button{font-size:13px}
+.action-form{display:grid;gap:.5rem .8rem;margin:.6rem 0;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.action-form>button,.action-form>.action-result{grid-column:1/-1}
+.action-form label{display:grid;gap:.2rem;font-size:.85rem}
+.action-form input.missing{outline:2px solid #c2410c}
+.action-result ul{margin:.4rem 0 .4rem 1.1rem;padding:0}
+.action-result li{margin:.15rem 0}

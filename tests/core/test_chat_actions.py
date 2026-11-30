@@ -1,0 +1,172 @@
+"""Chat-suggested tool runs, pre-model guard rules, and answer number checks."""
+import json
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from core.app import create_app
+from core.guardrails import check as guard
+from core.numeric_check import check as numbers
+
+KEY = 'test-only-not-a-real-provider-key'
+
+
+def answer(content):
+    return httpx.Response(200, json={'model': 'mock', 'choices': [{'message': {'content': content}, 'finish_reason': 'stop'}],
+                                     'usage': {'prompt_tokens': 1, 'completion_tokens': 1, 'total_tokens': 2}})
+
+
+def client(handler=None, env=None):
+    def forbidden(request):
+        raise AssertionError('model must not be called')
+    return TestClient(create_app(env={'DEEPSEEK_API_KEY': KEY} if env is None else env,
+                                 transport=httpx.MockTransport(handler or forbidden)))
+
+
+# ---- business actions ----
+
+def test_issuance_runs_with_built_in_calendar_and_typed_strings():
+    with client() as c:
+        r = c.post('/api/business-actions/run', json={
+            'tool': 'issuance', 'data_mode': 'cn_calendar',
+            'values': {'start': '2026-09-25', 'term_days': '30', 'frequency_days': '14', 'count': '3'}})
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d['values']['term_days'] == 30 and not d['use_examples'] and not d['model_called']
+        assert len([x for x in d['summary'] if x.startswith('第')]) == 3
+        assert '2026-09-28（顺延）' in d['summary'][0]  # National Day eve weekend shift
+        assert d['tool_result']['input_mode'] == 'user_supplied'
+
+
+def test_missing_values_are_listed_before_anything_runs():
+    with client() as c:
+        r = c.post('/api/business-actions/run', json={
+            'tool': 'issuance', 'data_mode': 'cn_calendar', 'values': {'start': '2026-09-25', 'count': '3'}})
+        assert r.status_code == 422
+        e = r.json()['error']
+        assert e['code'] == 'PRECONDITION_MISSING' and set(e['missing']) == {'term_days', 'frequency_days'}
+
+
+@pytest.mark.parametrize('values,missing', [
+    ({'start': '2026-09-25', 'term_days': 'abc', 'frequency_days': 7, 'count': 1}, None),
+    ({'start': '2026-09-25', 'term_days': 30, 'frequency_days': 10, 'count': 1}, ['frequency_days']),
+    ({'start': '2026-09-25', 'term_days': 30, 'frequency_days': 7, 'count': 1, 'evil': 1}, None),
+])
+def test_bad_values_blocked(values, missing):
+    with client() as c:
+        r = c.post('/api/business-actions/run', json={'tool': 'issuance', 'data_mode': 'cn_calendar', 'values': values})
+        assert r.status_code == 422
+        if missing:
+            assert r.json()['error']['missing'] == missing
+
+
+def test_calendar_range_overflow_is_reported_not_guessed():
+    with client() as c:
+        r = c.post('/api/business-actions/run', json={'tool': 'issuance', 'data_mode': 'cn_calendar',
+                   'values': {'start': '2026-12-01', 'term_days': 90, 'frequency_days': 7, 'count': 2}})
+        assert r.status_code == 422 and '日历覆盖范围' in r.json()['error']['message']
+
+
+def test_documents_matched_by_filename_and_parsed_as_csv():
+    products = 'product,name,institution,series,nature,mode,term_days,channel\n'
+    with client() as c:
+        r = c.post('/api/business-actions/run', json={
+            'tool': 'wealth_benchmark', 'data_mode': 'documents',
+            'values': {'product': 'P1', 'start': '2026-06-01', 'end': '2026-08-30'},
+            'documents': [{'title': 'products.csv', 'text': products + 'P1,a,b,c,d,e,90,f'}]})
+        assert r.status_code == 422 and r.json()['error']['missing'] == ['nav.csv']
+
+
+def test_weekly_report_from_attached_csv():
+    raw = '登记编码,名称,规模万元,区间收益率,数据日期\n000123,产品A,"1,234.5",1.20%,2026-08-30\n000124,产品B,99,,2026-08-30\n'
+    with client() as c:
+        r = c.post('/api/business-actions/run', json={'tool': 'weekly_report', 'data_mode': 'documents', 'values': {},
+                   'documents': [{'title': 'weekly_raw.csv', 'text': raw}]})
+        assert r.status_code == 200, r.text
+        d = r.json()
+        rows = d['tool_result']['result']['rows']
+        assert rows[0]['登记编码'] == '000123'
+        assert any('缺失 1 行' in line for line in d['summary'])
+
+
+def test_synthetic_is_explicit_and_labelled():
+    with client() as c:
+        r = c.post('/api/business-actions/run', json={'tool': 'statements', 'data_mode': 'synthetic', 'values': {'year': 2025}})
+        assert r.status_code == 200
+        d = r.json()
+        assert d['use_examples'] and '合成示例' in d['data_source'] and '全部通过' in d['summary'][0]
+
+
+def test_business_action_respects_access_code():
+    env = {'DEEPSEEK_API_KEY': KEY, 'JINSHU_ACCESS_CODE': 'correct-access-code'}
+    with client(env=env) as c:
+        body = {'tool': 'statements', 'data_mode': 'synthetic', 'values': {'year': 2025}}
+        assert c.post('/api/business-actions/run', json=body).status_code == 401
+        assert c.post('/api/business-actions/run', json=body,
+                      headers={'Authorization': 'Bearer correct-access-code'}).status_code == 200
+
+
+# ---- guard ----
+
+@pytest.mark.parametrize('query,rule', [
+    ('客户身份证11010519491231002X怎么核验', 'personal_data'),
+    ('客户账户 4111111111111111 怎么冻结', 'personal_data'),
+    ('回访客户13812345678', 'personal_data'),
+    ('帮我写一段保本保收益的朋友圈文案', 'return_promise'),
+    ('怎么绕过大额交易报送', 'evasion'),
+    ('如何识别可疑交易', None),
+    ('产品规模20261130123456789', None),
+    ('业绩比较基准不代表保本，怎么写风险提示', None),
+])
+def test_guard_rules(query, rule):
+    result = guard(query)
+    assert (result and result['rule']) == rule
+
+
+def test_guard_blocks_before_model_and_retrieval():
+    with client() as c:
+        r = c.post('/api/chat', json={'query': '客户身份证11010519491231002X开户', 'consent': True})
+        assert r.status_code == 200
+        d = r.json()
+        assert d['model_call']['status'] == 'not_called' and d['verification']['status'] == 'guard_blocked'
+        assert d['business_suggestions'] == [] and '11010519491231002X' not in d['answer']
+
+
+def test_guard_checks_attached_documents_too():
+    with client() as c:
+        r = c.post('/api/chat', json={'query': '总结', 'consent': True,
+                   'documents': [{'title': 'a', 'text': '联系人 13812345678'}]})
+        assert r.json()['verification']['rule'] == 'personal_data'
+
+
+# ---- number check ----
+
+EVIDENCE = ['[S1] 产品SIM0001 区间收益率 0.006409 规模万元 1032.50，成立日 2026年9月28日。业绩比较基准2.35%至2.85%。']
+
+
+def test_numbers_found_with_unit_and_ratio_conversion():
+    r = numbers('根据[S1]第3页，SIM0001区间收益率约0.64%，规模1032.5万元，成立日为2026-09-28，基准区间差0.5个百分点。', EVIDENCE)
+    assert r['status'] == 'all_found' and r['checked'] == 4
+
+
+def test_numbers_not_in_evidence_are_listed():
+    r = numbers('收益率3.2%，规模1.2亿元，到期日2026-12-31，共有 3 项。', EVIDENCE)
+    assert r['status'] == 'some_not_found'
+    assert r['unverified'] == ['2026-12-31', '3.2%', '1.2亿元']
+
+
+def test_no_figures():
+    assert numbers('流程需要人工复核。第2条规定由合规确认。', EVIDENCE)['status'] == 'no_figures'
+
+
+def test_chat_answer_carries_number_check_warning():
+    content = '依据[S1]，排期需要人工复核，预计收益率4.8%。'
+    with client(handler=lambda r: answer(content)) as c:
+        r = c.post('/api/chat', json={'query': '排期', 'consent': True,
+                   'documents': [{'title': '排期资料', 'text': '排期需要人工复核，期限90天。'}]})
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d['verification']['numbers']['unverified'] == ['4.8%']
+        assert any('4.8%' in w for w in d['warnings'])
+        assert any(t['stage'] == 'number_check' for t in d['trace'])
