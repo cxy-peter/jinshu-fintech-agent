@@ -1,6 +1,6 @@
 # 归档说明
 
-2026-11-30 起，主分支只保留当前工作台（`core/`）及其运行依赖，历史版本材料移出主分支，完整保存在 Git 标签 `archive/v11.1-full`（对应提交 `e543160`）。
+2026-11-30 起，主分支只保留当前工作台（`core/`）及其运行依赖，历史版本材料移出主分支，完整保存在归档分支 `archive/v11.1-full`（对应提交 `e543160`）。
 
 | 已移出 | 内容 | 原因 |
 |---|---|---|
@@ -15,10 +15,10 @@
 查看归档内容：
 
 ```bash
-git fetch origin tag archive/v11.1-full
-git checkout archive/v11.1-full -- lite/   # 取回单个目录
+git fetch origin archive/v11.1-full
+git checkout origin/archive/v11.1-full -- lite/   # 取回单个目录
 ```
 
-部分历史文档（如 `docs/PRODUCT_MANUAL.md`、`docs/PDF_PIPELINE.md`、`docs/releases/`）中指向 `evidence/` 的链接，请到该标签下查看。
+部分历史文档（如 `docs/PRODUCT_MANUAL.md`、`docs/PDF_PIPELINE.md`、`docs/releases/`）中指向 `evidence/` 的链接，请到该分支下查看。
 
 `engine/`（文枢参考工程原始实现）、`jinshu/`、`unified/` 仍在主分支：前者用于来源说明，后两者是 `core/` 当前运行依赖，将在后续整合中合并。
