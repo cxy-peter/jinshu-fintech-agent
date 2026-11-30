@@ -36,6 +36,7 @@ Vercel仍为`index.py → core.app`。一批工作完成后即保存，不运行
 ## 验证与源代码组织
 
 ```bash
+pip install -r requirements-dev.txt
 python -m pytest -q tests/core
 node --test tests/manual_deploy.test.mjs tests/personal_materials.test.mjs
 python scripts/build_unified.py
@@ -43,6 +44,6 @@ python tests/core/browser_check.py
 python tests/core/browser_workflows.py
 ```
 
-`core/`为当前工作台；`jinshu/`与`unified/`含业务工具及既有完整服务；`engine/`保留原参考实现与来源。历史设计和补丁统一归档，不与当前简历/运行说明混用。数据库、浏览器身份、真实文档、模型密钥及字体不进入公开源码包。
+`core/`为当前工作台；`jinshu/`与`unified/`含业务工具及既有完整服务（`core/`运行依赖）；`engine/`保留原参考实现与来源。旧版网页、历史证据和旧评测集已移出主分支，保存在`archive/v11.1-full`标签，见[归档说明](docs/ARCHIVE.md)。数据库、浏览器身份、真实文档、模型密钥及字体不进入公开源码包。
 
 测试通过、部署READY、实际模型返回、真实用户效果分别记录。历史489/500不可当本轮新版准确率。未实施压测、K8s/HPA验收或真实生产业务试点。
