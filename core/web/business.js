@@ -31,6 +31,7 @@
       }
       out.replaceChildren(text('p','数据来源：'+data.data_source+' · 未调用模型 · 未执行任何业务操作','muted'));
       const list=document.createElement('ul');for(const line of data.summary)list.append(text('li',line));out.append(list);
+      if(window.templatesBridge&&data.tool_result?.result?.rows?.length){const more=document.createElement('details');more.append(text('summary','查看结果表'),window.templatesBridge.resultView({tool_result:data.tool_result}));out.append(more);}
       out.append(text('p','这是程序计算的待复核草稿，需本人核对；正式使用请走“可恢复业务流程”的独立复核。','muted'));
       const actions=text('div','','document-actions');
       const open=text('button','到业务工具页复核与导出');open.type='button';open.onclick=()=>openInTools(s,data);
@@ -61,7 +62,8 @@
       if(s.missing_fields?.length)card.append(text('p','待补参数：'+s.missing_fields.map(k=>(s.inputs||{})[k]||k).join('、'),'muted'));
       card.append(actionForm(s));
       const controls=text('div','','document-actions');
-      for(const [label,workflow] of [['打开业务计算',false],['创建可恢复任务',true]]){const b=text('button',label);b.type='button';b.onclick=()=>launch(s,workflow);controls.append(b);}card.append(controls);box.append(card);
+      for(const [label,workflow] of [['打开业务计算',false],['创建可恢复任务',true]]){const b=text('button',label);b.type='button';b.onclick=()=>launch(s,workflow);controls.append(b);}
+      const tpl=text('button','查看模板与示例');tpl.type='button';tpl.onclick=()=>window.templatesBridge?.open(s.tool);controls.append(tpl);card.append(controls);box.append(card);
     }node.append(box);
   }
   for(const b of document.querySelectorAll('[data-issuance-demo]'))b.onclick=async()=>{b.disabled=true;try{const d=await api('/api/business-capabilities/issuance/demo');await window.workflowBridge.prefill(d.workflow,d.values,d.sources);tab('workflows');notice(d.notice);}catch(e){notice(e.message);}finally{b.disabled=false;}};

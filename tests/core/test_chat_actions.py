@@ -170,3 +170,37 @@ def test_chat_answer_carries_number_check_warning():
         assert d['verification']['numbers']['unverified'] == ['4.8%']
         assert any('4.8%' in w for w in d['warnings'])
         assert any(t['stage'] == 'number_check' for t in d['trace'])
+
+
+# ---- templates ----
+
+def test_templates_list_every_tool_with_columns_rule_and_csv():
+    with client() as c:
+        d = c.get('/api/templates').json()
+        assert d['synthetic'] and len(d['templates']) == 8
+        weekly = next(t for t in d['templates'] if t['tool'] == 'weekly_report')
+        f = weekly['files'][0]
+        assert f['name'] == 'weekly_raw.csv' and f['columns'] == ['登记编码', '名称', '规模万元', '区间收益率', '数据日期']
+        assert f['template'].lstrip('﻿').splitlines()[0] == '登记编码,名称,规模万元,区间收益率,数据日期'
+        assert '前导零' in f['fields']['登记编码'] and weekly['rule']['name'] == 'weekly_v1.md' and weekly['steps']
+        for t in d['templates']:
+            for f in t['files']:
+                if f['kind'] == 'csv':
+                    assert set(f['columns']) <= set(f['all_columns']), (t['tool'], f['name'])
+        cal = next(t for t in d['templates'] if t['tool'] == 'issuance')['files'][0]
+        assert cal['kind'] == 'json' and 'coverage_end' in cal['fields']
+
+
+def test_downloaded_weekly_template_runs_through_the_tool():
+    with client() as c:
+        f = next(t for t in c.get('/api/templates').json()['templates'] if t['tool'] == 'weekly_report')['files'][0]
+        r = c.post('/api/business-actions/run', json={'tool': 'weekly_report', 'data_mode': 'documents', 'values': {},
+                   'documents': [{'title': 'weekly_raw.csv', 'text': f['template']}]})
+        assert r.status_code == 200, r.text
+        assert r.json()['tool_result']['result']['rows'][0]['登记编码'] == '000001'
+
+
+def test_templates_respect_access_code():
+    env = {'DEEPSEEK_API_KEY': KEY, 'JINSHU_ACCESS_CODE': 'correct-access-code'}
+    with client(env=env) as c:
+        assert c.get('/api/templates').status_code == 401

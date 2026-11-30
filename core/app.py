@@ -433,6 +433,12 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
         return {'capabilities': business_catalog(), 'source_repository': 'cxy-peter/jinshu-fintech-agent',
                 'automatic_execution': False}
 
+    @app.get('/api/templates')
+    async def templates(c=Depends(authorize)):
+        from .templates import catalog as template_catalog
+        return {'templates': template_catalog(), 'synthetic': True,
+                'notice': '全部为项目合成数据，仅用于看清输入格式和计算过程，不代表任何机构。'}
+
     @app.get('/api/business-capabilities/issuance/demo')
     async def issuance_demo(c=Depends(authorize)):
         return json.loads((Path(__file__).resolve().parents[1] / 'data/synthetic/issuance_review_demo.json').read_text(encoding='utf-8'))

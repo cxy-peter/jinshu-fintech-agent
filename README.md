@@ -1,4 +1,4 @@
-# 金枢 V11.2｜金融业务与个人知识工作台
+# 金枢 V11.3｜金融业务与个人知识工作台
 
 [打开工作台](https://jinshu-workbench.vercel.app/) · [本轮架构与边界](docs/V11_UPGRADE.md) · [简历表述](docs/RESUME_PROJECT.md) · [面试准备](docs/INTERVIEW_MANUAL.md) · [历史资料索引](docs/history/README.md)
 
@@ -18,6 +18,7 @@
 
 - **策略发布门控（V11.2）：** 反馈生成的检索策略回放后逐项列出八道门控：协议一致、样本充足、进化集命中且不退化、留出集不退化（用未选入的同部门反馈检验迁移）、防泄漏、扩展词有依据、改动幅度（每发布一版允许的 top-k 改动变小）、改动理由。阻断项全部通过才能由另一账号审核灰度，灰度时再算一次。每个候选记录上一版与内容指纹。
 - **资料改版提醒（V11.2）：** 已审核资料发布新版本时，自动列出引用旧版本的反馈样本、待发布/运行中的策略和已保存回答数（运营只看到数量，不看到他人对话内容）；所有者重新打开会话时看到改版提示。提醒需写明复核结论才能关闭，旧回答不自动改写。
+- **模板与示例页：** 8 个业务工具各有一页：要上传哪些文件、每列怎么填（可下载 CSV / 日历 JSON 模板）、依据的合成制度原文、处理步骤，以及“用示例复现”。周报会并排显示原始值与清洗后的值，标出规范化、缺失和保留前导零的单元格。业务工具页和对话卡片的结果也改为表格显示，原始 JSON 收进折叠区。
 - **部署来源可查：** `/api/status` 的 `git_commit` 在命令行发布时也会带上来源提交（打包时写入 `release-manifest.json`），`git_commit_dirty` 标出是否含未提交改动。
 
 思路分别来自差旅助手V2（意图+前置门控、敏感路由）与股票投研助手V2（结论—证据规则核验），只迁移机制，不迁移其业务领域与评测数字。
@@ -56,6 +57,7 @@ python tests/core/browser_check.py
 python tests/core/browser_workflows.py
 python tests/core/browser_chat_actions.py
 python tests/core/browser_governance.py
+python tests/core/browser_templates.py
 ```
 
 `core/`为当前工作台；`jinshu/`与`unified/`含业务工具及既有完整服务（`core/`运行依赖）；`engine/`保留原参考实现与来源。旧版网页、历史证据和旧评测集已移出主分支，保存在`archive/v11.1-full`分支，见[归档说明](docs/ARCHIVE.md)。数据库、浏览器身份、真实文档、模型密钥及字体不进入公开源码包。
