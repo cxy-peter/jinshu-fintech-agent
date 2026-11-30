@@ -35,6 +35,7 @@
     generation++;active?.abort();active=null;by('send').disabled=false;by('cancel').hidden=true;
     const row=await api('/api/conversations/'+id);if(token!==epoch)return;
     current=row;history=row.turns.slice(-8).map(t=>({role:t.role,content:t.content.slice(0,1500)}));by('messages').replaceChildren();
+    if(row.stale_sources?.length){const w=el('div','','warning revision-notice');w.append(el('strong','本会话引用的资料已有新版本：'),el('span',row.stale_sources.map(x=>`${x.title} v${x.old_version}${x.new_version?' → v'+x.new_version:'（已下线）'}`).join('；')+'。旧回答保留原样，请按新版本重新提问或核对。'));by('messages').append(w);}
     for(const t of row.turns){const n=message(t.role,t.content);if(t.role==='assistant'){renderAnswer({answer:t.content,sources:t.sources,trace_id:t.trace_id,trace:t.trace,verification:t.verification,model_call:t.model_call},n);feedbackForm(n,t.trace_id,row.id);}}
     tab('chat');renderMemory();
   }
@@ -89,10 +90,28 @@
     const submit=el('button','提交反馈');submit.type='submit';const status=el('p','','muted');status.setAttribute('role','status');
     form.append(resolved,category,note,target,label,submit,status);form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;try{await request('/api/feedback',{conversation_id:conversationId,trace_id:traceId,resolved:resolved.value==='yes',category:category.value,note:note.value,expected_docs:target.value.split(/[,，]/).map(s=>s.trim()).filter(Boolean),share_context:consent.checked});status.textContent='已关联这条回答与上下文。重复提交会更新同一条反馈。';}catch(e){status.textContent=e.message;}finally{submit.disabled=false;}};box.append(form);node.append(box);
   }
+  function renderRevisionAlerts(rows){
+    const box=by('revision-alerts');box.replaceChildren(el('h2',`资料改版提醒 · 待复核 ${rows.filter(a=>a.status==='open').length}`));
+    if(!rows.length){box.append(el('p','暂无。已审核资料发布新版本时，引用旧版本的反馈样本、策略和已保存回答会在这里列出。','muted'));return;}
+    for(const a of rows.slice(0,30)){
+      const c=card(`${a.title||'资料'} · v${a.old_version} → v${a.new_version}`);c.dataset.alert=a.id;
+      c.append(el('p',a.summary),el('p',`${{feedback:'反馈样本',skill:'策略候选',conversations:'已保存回答'}[a.kind]||a.kind} · ${a.status==='open'?'待复核':'已复核：'+(a.note||'')+'（'+(a.reviewer||'')+'）'}`,'muted'));
+      if(a.status==='open'){const note=el('input');note.placeholder='复核结论，如：已改标到新版本 / 结论不受影响';note.maxLength=300;note.dataset.alertNote=a.id;
+        c.append(note,button('标记已复核',async()=>{if(!note.value.trim()){notice('请写明复核结论，再标记已复核。');note.focus();return;}await request('/api/review-alerts/'+a.id,{note:note.value});await opsLoad();}));}
+      box.append(c);
+    }
+  }
+  function renderGates(s){
+    const gates=s.replay?.gates;if(!gates)return el('p','尚未回放：运行回放后显示逐项门控。','muted');
+    const list=el('ul','','gate-list');
+    for(const x of gates){const mark=x.passed?'✓':x.blocking?'✗':'!';list.append(el('li',`${mark} ${x.label}：${x.detail}`,x.passed?'gate-pass':x.blocking?'gate-fail':'gate-warn'));}
+    return list;
+  }
   async function opsLoad(){
     ops=await api('/api/operations');by('ops-metrics').replaceChildren();
     for(const [label,value] of [['已保存回答',ops.metrics.answered_turns],['已反馈问题',ops.metrics.feedback_count],['明确解决率',pct(ops.metrics.resolution)],['反馈覆盖率',pct(ops.metrics.feedback_coverage)]]){const c=card(label);c.append(el('strong',String(value),'metric-number'));by('ops-metrics').append(c);}
     by('ops-alerts').replaceChildren(...ops.alerts.map(a=>el('p',a.message,'warning danger')));
+    renderRevisionAlerts(ops.review_alerts||[]);
     by('feedback-list').replaceChildren();
     if(!ops.feedback.length)by('feedback-list').append(el('p','暂无已授权分享的反馈。请在保存的回答下提交。'));
     for(const f of ops.feedback.slice().reverse()){
@@ -102,7 +121,7 @@
     }
     by('skill-list').replaceChildren();
     if(!ops.skills.length)by('skill-list').append(card('暂无候选：先在反馈与策略中选择问题、创建 Skill。'));
-    for(const s of ops.skills){const c=card(`Skill ${s.id.slice(0,8)} · ${s.status} · ${s.rollout}%`);c.append(el('p',`top-k=${s.top_k}；扩展词：${s.terms.join('、')||'无'}；结构：${s.template}`),details('回放证据、样本绑定与分组指标',{replay:s.replay,metrics:s.metrics}));
+    for(const s of ops.skills){const c=card(`Skill ${s.id.slice(0,8)} · ${s.status} · ${s.rollout}%`);c.append(el('p',`top-k=${s.top_k}；扩展词：${s.terms.join('、')||'无'}；结构：${s.template}`),el('p',`改动理由：${s.reason||'未填写'} · 上一版：${s.parent?s.parent.slice(0,8):'无'} · 指纹 ${s.sha256?s.sha256.slice(0,10):'—'}`,'muted'),renderGates(s),details('回放证据、样本绑定与分组指标',{replay:s.replay,metrics:s.metrics}));
       for(const [action,label] of [['replay','运行回放'],['canary','独立审核 → 5%灰度'],['promote','检查指标并扩量'],['rollback','回滚策略']])c.append(button(label,async()=>{await request('/api/skills/'+s.id,{action});await opsLoad();}));by('skill-list').append(c);}
   }
   async function recordsLoad(){
@@ -136,12 +155,12 @@
     onTab(name){if(name==='library')libraryLoad().catch(report);if(name==='operations'||name==='replay')opsLoad().catch(report);if(name==='records'||name==='experience')recordsLoad().catch(report);if(name==='memory')renderMemory();}
   };
   by('ws-login').onclick=async()=>{try{await request('/api/workspace/login',{username:by('ws-user').value,password:by('ws-pass').value});by('ws-pass').value='';by('ws-auth-message').textContent='登录成功';await bootstrap();await libraryLoad();}catch(e){by('ws-auth-message').textContent=e.message;}};
-  by('ws-logout').onclick=async()=>{try{await request('/api/workspace/logout',{});await bootstrap();by('ws-auth-message').textContent='已退出';ops=null;for(const id of ['feedback-list','skill-list','ops-metrics','ops-alerts'])by(id).replaceChildren();await libraryLoad();}catch(e){report(e);}};
+  by('ws-logout').onclick=async()=>{try{await request('/api/workspace/logout',{});await bootstrap();by('ws-auth-message').textContent='已退出';ops=null;for(const id of ['feedback-list','skill-list','ops-metrics','ops-alerts','revision-alerts'])by(id).replaceChildren();await libraryLoad();}catch(e){report(e);}};
   by('library-refresh').onclick=()=>libraryLoad().catch(report);by('ops-refresh').onclick=()=>opsLoad().catch(report);by('replay-refresh').onclick=()=>opsLoad().catch(report);
   by('library-form').onsubmit=async event=>{event.preventDefault();by('lib-submit').disabled=true;try{const data=await request('/api/library',{title:by('lib-title').value,text:by('lib-text').value,topic:by('lib-topic').value,department:by('lib-department').value,version:Number(by('lib-version').value),source_url:by('lib-url').value,effective:by('lib-effective').value,expires:by('lib-expires').value});notice(`已提交 ${data.chunk_count} 条款，索引：${data.embedding}。等待独立审核。`);await libraryLoad();}catch(e){report(e);}finally{by('lib-submit').disabled=false;}};
   by('lib-file').onchange=async()=>{const f=by('lib-file').files[0];if(!f)return;try{let content;if(/\.(pdf|docx)$/i.test(f.name)){if(f.size>65000)throw Error('原生文件解析限65KB，大文件请提取正文。');const bytes=new Uint8Array(await f.arrayBuffer());let binary='';for(const n of bytes)binary+=String.fromCharCode(n);const parsed=await request('/api/library/parse/file',{name:f.name,data:btoa(binary)});content=parsed.text;notice(parsed.notice);}else{if(f.size>80000)throw Error('文本过大，请拆分。');content=await f.text();}if(content.length>20000)throw Error('最多20000字，请拆分。');by('lib-title').value=f.name;by('lib-text').value=content;}catch(e){report(e);}finally{by('lib-file').value='';}};
   by('lib-example').onclick=()=>{by('lib-title').value='发行排期复核示例（合成）';by('lib-topic').value='synthetic-issuance';by('lib-department').value='dept_release';by('lib-text').value='# 发行排期复核示例\n以下为项目合成演示，不是真实机构制度。\n第一条 发行排期需要提供募集开始日、产品期限、周或双周发行频率与节假日日历。\n第二条 募集结束日或成立日遇到非交易日时，应依据已确认的产品条款与日历顺延；不能仅凭模型知识确认实际成立日。\n第三条 生成募集、成立和到期日期后，标记冲突与差异，由业务人员复核。输入有修改时原结果与导出确认立即失效。\n第四条 本工具只生成材料预览，不向真实系统报送。';};
-  by('skill-form').onsubmit=async e=>{e.preventDefault();try{const ids=[...document.querySelectorAll('[data-feedback]:checked')].map(x=>x.dataset.feedback);await request('/api/skills',{feedback_ids:ids,terms:by('skill-terms').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean),top_k:Number(by('skill-topk').value),template:by('skill-template').value});await opsLoad();tab('replay');}catch(e){report(e);}};
+  by('skill-form').onsubmit=async e=>{e.preventDefault();try{const ids=[...document.querySelectorAll('[data-feedback]:checked')].map(x=>x.dataset.feedback);await request('/api/skills',{feedback_ids:ids,terms:by('skill-terms').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean),top_k:Number(by('skill-topk').value),template:by('skill-template').value,reason:by('skill-reason').value.trim()});await opsLoad();tab('replay');}catch(e){report(e);}};
   by('memory-form').onsubmit=async e=>{e.preventDefault();if(!current){notice('请先保存一个对话。');return;}try{current.preferences=await request('/api/conversations/'+current.id+'/preferences',{language:by('memory-language').value,format:by('memory-format').value,remember:by('memory-consent').checked});notice('偏好已更新。');}catch(e){report(e);}};
   window.workspaceReady=bootstrap().then(()=>{for(const [id,name] of Object.entries(workspace.department_options)){const o=el('option',name);o.value=id;by('lib-department').append(o);}}).catch(e=>{by('use-library').checked=false;by('persist-chat').checked=false;by('workspace-account').textContent='持久化暂不可用 · 临时问答仍可用';report(e);});
 })();

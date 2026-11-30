@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT_FILES = ['index.py', 'requirements.txt', 'pyproject.toml',
@@ -16,6 +17,14 @@ export function included(relative) {
   const parts = relative.split(/[\\/]/);
   return !parts.some(x => x.startsWith('.') || SKIP_DIRS.has(x)) &&
     TYPES.has(path.extname(relative).toLowerCase()) && !/secret|credential/i.test(path.basename(relative));
+}
+/** Commit of the source tree, or '' when git is unavailable. Dirty trees are marked, never hidden. */
+export function sourceCommit(source) {
+  const run = args => spawnSync('git', args, { cwd: source, encoding: 'utf8', shell: false });
+  const head = run(['rev-parse', 'HEAD']);
+  if (head.status !== 0 || !/^[0-9a-f]{40}$/.test(head.stdout.trim())) return { commit: '', dirty: null };
+  const status = run(['status', '--porcelain', '--untracked-files=no']);
+  return { commit: head.stdout.trim(), dirty: status.status === 0 ? status.stdout.trim().length > 0 : null };
 }
 export function prepareDeployment(source, destination) {
   source = fs.realpathSync(source);
@@ -59,6 +68,7 @@ export function prepareDeployment(source, destination) {
     }
     fs.writeFileSync(path.join(destination, 'release-manifest.json'), JSON.stringify({
       canonical_repository: 'cxy-peter/jinshu-fintech-agent',
+      source_commit: sourceCommit(source).commit, source_dirty: sourceCommit(source).dirty,
       entrypoint: 'index:app', mode: 'core', files: hashes,
       scope: 'source packaging only; no cloud deployment or inference verified'
     }, null, 2));
