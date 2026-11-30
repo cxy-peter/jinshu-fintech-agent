@@ -17,4 +17,4 @@ Loop可提出查询扩展、3—12范围的top-k和已批准模板。先回放�
 无有效证据拒绝；未知字段或参数不执行。候选劣化时自动回滚并保留历史版本。`knowledge_gap`只生成补资料任务，不能由模型编成政策。
 
 ## 测试
-`tests/test_fintech.py` 的全工作流、权限、工具和Loop实验测试；`evidence/loop_lab.json` 展示发行任务的完整进化证据。
+历史全流程测试（`tests/test_fintech.py`）与Loop实验证据（`evidence/loop_lab.json`）已归档到 `archive/v11.1-full` 分支；当前回归见 `tests/core`。
