@@ -86,6 +86,11 @@ class ToolInput(Input):
     values: dict = Field(default_factory=dict)
     sources: dict | None = None
     use_examples: StrictBool = False
+class BusinessAction(Input):
+    tool: str = Field(min_length=1, max_length=40)
+    values: dict = Field(default_factory=dict)
+    data_mode: Literal['cn_calendar', 'documents', 'synthetic']
+    documents: list[Document] = Field(default_factory=list, max_length=3)
 class ExportInput(Input):
     result: dict
     reviewed: StrictBool = False
@@ -264,7 +269,19 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
             raise HTTPException(403, '请先确认内容可以发送到 DeepSeek。')
         start = time.monotonic()
         from .business_catalog import suggest
+        from .guardrails import check as guard
         business_suggestions = suggest(d.query)
+        blocked = guard(d.query, [doc.text for doc in d.documents])
+        if blocked:
+            return {'answer': blocked['answer'], 'sources': [], 'warnings': ['本次由前置规则处理，未检索、未调用模型。'],
+                    'model_call': {'provider': 'none', 'model': 'not_called', 'latency_ms': 0, 'usage': {},
+                                   'inference_verified': False, 'status': 'not_called'},
+                    'verification': {'status': 'guard_blocked', 'cited_ids': [], 'rule': blocked['rule']},
+                    'retrieval': {'elapsed_ms': 0, 'skipped': 'guard'}, 'trace_id': str(uuid.uuid4()),
+                    'trace': [{'stage': 'guard', 'rule': blocked['rule'], 'model_called': False}],
+                    'elapsed_ms': round((time.monotonic()-start)*1000), 'persistence': 'not_stored_server_side',
+                    'business_suggestions': [] if blocked['rule'] == 'personal_data' else business_suggestions,
+                    'business_action_executed': False}
         sources, governed, diagnostics = await collect(d, request)
         notify = getattr(request.state, 'retrieval_notify', None)
         if notify:
@@ -325,7 +342,14 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
             raise ModelFailure('MODEL_INVALID_CITATION', '模型的引用编号或页码与本次资料不一致，答案已拦截，请重试。')
         if d.answer_mode == 'grounded' and sources and verification['status'] == 'no_citations':
             raise ModelFailure('MODEL_MISSING_CITATION', '模型没有引用已检索原文，本次未当作有依据的回答展示。请先查看原文，或重试。')
+        from .numeric_check import check as check_numbers
+        evidence = [f"{x.get('text', '')}\n{x.get('page_context') or ''}" for x in sources]
+        evidence += [d.query, *(m.content for m in d.history), *(doc.text for doc in d.documents)]
+        verification = {**verification, 'numbers': check_numbers(answer, evidence)}
         notices = []
+        if verification['numbers']['status'] == 'some_not_found':
+            notices.append('以下数字或日期在本次资料、问题和对话中找不到，可能是模型推算或记错，请核对：'
+                           + '、'.join(verification['numbers']['unverified']))
         if not sources:
             notices.append('未检索到机构依据：这是一般解释，不代表机构政策或实时业务状态。')
         elif verification['status'] == 'no_citations':
@@ -337,7 +361,8 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
                 'business_suggestions': business_suggestions,
                 'verification': verification, 'trace_id': str(uuid.uuid4()),
                 'trace': [{'stage': 'input', 'status': 'ok'}, {'stage': 'keyword_retrieval', 'hits': len(sources)},
-                          {'stage': 'model', **call}, {'stage': 'citation_check', **verification}],
+                          {'stage': 'model', **call}, {'stage': 'citation_check', **verification},
+                          {'stage': 'number_check', **verification['numbers']}],
                 'elapsed_ms': round((time.monotonic()-start)*1000),
                 'persistence': 'not_stored_server_side', 'business_action_executed': False}
         await private_library.verify(workspace, sources, request)
@@ -353,7 +378,7 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
                 {'stage':'working_memory','backend':governed['working_mode']},
                 {'stage':'retrieval','mode':governed['retrieval_mode'],'hits':len(sources)},
                 {'stage':'rerank','mode':d.reranker,'call':rerank_call},
-                {'stage':'answer',**call},{'stage':'verify',**verification},
+                {'stage':'answer',**call},{'stage':'verify',**verification},{'stage':'number_check',**verification['numbers']},
                 {'stage':'policy','skill_id':governed['skill']['id'] if governed['skill'] else None,'group':governed['group']}]
             if d.persist:
                 result.update(await save_answer(workspace,d,request,governed,result))
@@ -429,6 +454,23 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
             # Don't echo arbitrary user payload or enormous malicious key names.
             detail = str(exc)[:220] if isinstance(exc, ValueError) else '数据字段、类型或日期范围不正确。'
             raise HTTPException(422, detail) from None
+    @app.post('/api/business-actions/run')
+    async def business_action(d: BusinessAction, request: Request, c=Depends(authorize)):
+        # Runs only after the user confirms a chat suggestion; never calls a model.
+        if not auth_budget.consume('tool:' + identity(request), model=False, per_minute=30):
+            raise HTTPException(429, '工具请求过于频繁。')
+        from . import business_actions
+        try:
+            result = await asyncio.to_thread(business_actions.run, d.tool, d.values, d.data_mode,
+                                             [doc.model_dump() for doc in d.documents])
+        except business_actions.Blocked as exc:
+            return JSONResponse({'error': {'code': 'PRECONDITION_MISSING', 'message': str(exc)[:220],
+                                           'missing': exc.missing[:10]}}, 422)
+        except (ValueError, TypeError, KeyError, OverflowError) as exc:
+            detail = str(exc)[:220] if isinstance(exc, ValueError) else '数据字段、类型或日期范围不正确。'
+            raise HTTPException(422, detail) from None
+        return {**result, 'trace_id': str(uuid.uuid4()),
+                'review_scope': '用户本人复核；需要独立审批请转“可恢复业务流程”。'}
     @app.post('/api/export')
     async def export(d: ExportInput, c=Depends(authorize)):
         if not d.reviewed:
