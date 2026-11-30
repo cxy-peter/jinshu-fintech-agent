@@ -33,3 +33,8 @@
 .action-form input.missing{outline:2px solid #c2410c}
 .action-result ul{margin:.4rem 0 .4rem 1.1rem;padding:0}
 .action-result li{margin:.15rem 0}
+.gate-list{list-style:none;padding:0;margin:.5rem 0}
+.gate-list li{margin:.2rem 0;font-size:.88rem}
+.gate-pass{color:#166534}.gate-fail{color:#b91c1c}.gate-warn{color:#a16207}
+.revision-notice{margin-bottom:.8rem}
+#revision-alerts{margin:1rem 0}

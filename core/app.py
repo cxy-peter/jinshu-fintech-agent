@@ -29,6 +29,14 @@ from jinshu.fixtures import WORKFLOWS
 from jinshu import tools
 
 WEB = Path(__file__).parent / 'web'
+def _release():
+    # Written by scripts/prepare_deployment.mjs into the staged copy; absent in a source checkout.
+    try:
+        data = json.loads((Path(__file__).resolve().parents[1] / 'release-manifest.json').read_text(encoding='utf-8'))
+        return {k: data.get(k) for k in ('source_commit', 'source_dirty')}
+    except (OSError, ValueError):
+        return {}
+RELEASE = _release()
 SYSTEM = '''你是金枢金融中后台助手，帮助理解业务流程、整理产品需求、解释数据核查方法。
 你不能执行真实资金、账户冻结、监管报送、邮件发送或策略发布。
 金融计算只能解释方法；精确表格结果应让用户使用工作台的确定性业务工具。
@@ -186,7 +194,8 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
         c = config()
         return {'version': VERSION, 'mode': 'core', 'entrypoint': 'index:app',
                 'source_repository': 'cxy-peter/jinshu-fintech-agent',
-                'git_commit': workspace.env.get('VERCEL_GIT_COMMIT_SHA', ''),
+                'git_commit': workspace.env.get('VERCEL_GIT_COMMIT_SHA', '') or RELEASE.get('source_commit', ''),
+                'git_commit_dirty': RELEASE.get('source_dirty'),
                 'same_local_and_vercel_runtime': True, 'page_ready': True,
                 'model': c.public(), 'test_transport': transport is not None,
                 'capabilities': {'chat': True, 'keyword_retrieval': True, 'deterministic_tools': list(REQUIRED_PARAMS),

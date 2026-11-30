@@ -47,6 +47,9 @@ class Proposal(Input):
     terms:list[str]=Field(default_factory=list,max_length=8)
     top_k:int=Field(default=6,ge=2,le=8)
     template:Literal['direct','checklist','compare']='direct'
+    reason:str=Field(default='',max_length=300)
+class AlertReview(Input):
+    note:str=Field(default='',max_length=300)
 class Action(Input):
     action:Literal['replay','canary','promote','rollback']
 class Preferences(Input):
@@ -182,7 +185,7 @@ def install(app,authorize,env=None,clock=time.monotonic):
     async def conversation(cid:str,request:Request,c=Depends(authorize)):
         s=await store.read();row=s['conversations'].get(cid)
         if not row or row['owner']!=g.owner(request):raise HTTPException(404,'会话不存在')
-        return row
+        return row|{'stale_sources':g.stale_sources(s,row['turns'])}
 
     @app.delete('/api/conversations/{cid}')
     async def forget(cid:str,request:Request,c=Depends(authorize)):
@@ -232,10 +235,14 @@ def install(app,authorize,env=None,clock=time.monotonic):
     async def operations(request:Request,c=Depends(authorize)):
         s=await store.read();g.require(g.actor(s,request),'operator','reviewer','editor');return g.dashboard(s)
 
+    @app.post('/api/review-alerts/{aid}')
+    async def review_alert(aid:str,d:AlertReview,request:Request,c=Depends(authorize)):
+        return await store.mutate(lambda s:g.resolve_alert(s,aid,g.actor(s,request),d.note))
+
     @app.post('/api/skills')
     async def propose(d:Proposal,request:Request,c=Depends(authorize)):
         if any(not t.strip() or len(t)>40 for t in d.terms):raise ValueError('扩展词1至40字')
-        return await store.mutate(lambda s:g.propose(s,g.actor(s,request),d.feedback_ids,d.top_k,d.terms,d.template))
+        return await store.mutate(lambda s:g.propose(s,g.actor(s,request),d.feedback_ids,d.top_k,d.terms,d.template,d.reason))
 
     @app.post('/api/skills/{sid}')
     async def skill_action(sid:str,d:Action,request:Request,c=Depends(authorize)):
