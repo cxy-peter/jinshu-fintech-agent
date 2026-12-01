@@ -79,7 +79,7 @@ class SqlDecision(Input):
 class AlertReview(Input):
     note:str=Field(default='',max_length=300)
 class Action(Input):
-    action:Literal['replay','canary','promote','rollback']
+    action:Literal['replay','canary','promote','rollback','restore']
 class Preferences(Input):
     language:Literal['zh','en']='zh'
     format:Literal['direct','checklist','compare']='direct'

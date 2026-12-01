@@ -143,8 +143,17 @@
     }
     by('skill-list').replaceChildren();
     if(!ops.skills.length)by('skill-list').append(card('暂无候选：先在反馈与策略中选择问题、创建 Skill。'));
-    for(const s of ops.skills){const c=card(`Skill ${s.id.slice(0,8)} · ${s.status} · ${s.rollout}%`);c.append(el('p',`top-k=${s.top_k}；扩展词：${s.terms.join('、')||'无'}；结构：${s.template}`),el('p',`改动理由：${s.reason||'未填写'} · 上一版：${s.parent?s.parent.slice(0,8):'无'} · 指纹 ${s.sha256?s.sha256.slice(0,10):'—'}`,'muted'),renderGates(s),details('回放证据、样本绑定与分组指标',{replay:s.replay,metrics:s.metrics}));
-      for(const [action,label] of [['replay','运行回放'],['canary','独立审核 → 5%灰度'],['promote','检查指标并扩量'],['rollback','回滚策略']])c.append(button(label,async()=>{await request('/api/skills/'+s.id,{action});await opsLoad();}));by('skill-list').append(c);}
+    const statusName={draft:'草稿',evaluated:'已回放',active:'运行中',rolled_back:'已回滚',superseded:'已被新版本替代'};
+    const ver=s=>'v'+(s.version||1);const byId=Object.fromEntries(ops.skills.map(s=>[s.id,s]));
+    const ordered=ops.skills.slice().sort((a,b)=>(a.department+b.created_at).localeCompare(b.department+a.created_at));
+    for(const s of ordered){const parent=s.parent&&byId[s.parent];
+      const c=card(`Skill ${ver(s)} · ${s.department} · ${statusName[s.status]||s.status} · ${s.rollout}%`);c.dataset.skill=s.id;
+      c.append(el('p',`top-k=${s.top_k}；扩展词：${s.terms.join('、')||'无'}；结构：${s.template}`),el('p',`改动理由：${s.reason||'未填写'} · 上一版：${parent?ver(parent)+'（'+(statusName[parent.status]||parent.status)+'）':'无'} · 编号 ${s.id.slice(0,8)} · 指纹 ${s.sha256?s.sha256.slice(0,10):'—'}`,'muted'));
+      if(s.restore_note)c.append(el('p','回滚结果：'+s.restore_note,s.restore_note.startsWith('已恢复')?'muted':'warning'));
+      c.append(renderGates(s),details('回放证据、样本绑定与分组指标',{replay:s.replay,metrics:s.metrics}));
+      const actions={draft:[['replay','运行回放']],evaluated:[['replay','运行回放'],['canary','独立审核 → 5%灰度']],active:[['promote','检查指标并扩量'],['rollback','回滚（自动回到上一版本）']],
+        rolled_back:[['replay','重新回放'],['restore','恢复此版本 → 5%灰度']],superseded:[['restore','恢复此版本 → 5%灰度']]}[s.status]||[];
+      for(const [action,label] of actions)c.append(button(label,async()=>{try{const r=await request('/api/skills/'+s.id,{action});await opsLoad();if(r.restore_note)notice(r.restore_note);}catch(e){notice(e.message);}}));by('skill-list').append(c);}
   }
   async function recordsLoad(){
     await bootstrap();by('records-list').replaceChildren();by('experience-list').replaceChildren();

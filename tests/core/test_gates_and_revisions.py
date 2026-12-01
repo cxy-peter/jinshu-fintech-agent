@@ -170,3 +170,54 @@ def test_withdraw_removes_material_from_retrieval_and_flags_dependants(env):
         assert any(a['target'] == ids[0] and '已下线' in a['summary'] for a in alerts)
         stale = c.get('/api/conversations/' + answer['conversation_id']).json()['stale_sources']
         assert stale and stale[0]['status'] == 'withdrawn' and stale[0]['new_version'] is None
+
+
+def _release(c, ids, terms, top_k, reason):
+    login(c, 'operations')
+    sid = c.post('/api/skills', json={'feedback_ids': ids, 'terms': terms, 'top_k': top_k, 'reason': reason}).json()['id']
+    assert c.post('/api/skills/' + sid, json={'action': 'replay'}).json()['replay']['passed']
+    login(c, 'reviewer')
+    r = c.post('/api/skills/' + sid, json={'action': 'canary'})
+    assert r.status_code == 200, r.text
+    return sid
+
+
+def _skills(c):
+    return {s['id']: s for s in c.get('/api/operations').json()['skills']}
+
+
+def test_rollback_returns_to_previous_version_and_old_versions_can_be_restored(env):
+    with make(env) as c:
+        c.get('/api/workspace/bootstrap'); did = document(c); publish(c, did)
+        ids = feedback(c, did)
+        v1 = _release(c, ids, ['发行频率'], 6, '排期类问题召回不到条款')
+        v2 = _release(c, ids, ['发行频率'], 5, '收窄召回')
+        s = _skills(c)
+        assert s[v2]['version'] == 2 and s[v2]['parent'] == v1
+        assert s[v1]['status'] == 'superseded' and s[v1]['rollout'] == 0 and s[v2]['status'] == 'active'
+
+        r = c.post('/api/skills/' + v2, json={'action': 'rollback'}).json()
+        assert r['status'] == 'rolled_back' and r['restore_note'].startswith('已恢复上一版本 v1')
+        s = _skills(c)
+        assert s[v1]['status'] == 'active' and s[v1]['rollout'] == 5
+
+        blocked = c.post('/api/skills/' + v2, json={'action': 'restore'})
+        assert blocked.status_code in (400, 409, 422) and '先回滚' in blocked.text
+        assert '没有在它之前运行的版本' in c.post('/api/skills/' + v1, json={'action': 'rollback'}).json()['restore_note']
+        assert c.post('/api/skills/' + v2, json={'action': 'restore'}).json()['status'] == 'active'
+        actions = [a['action'] for a in c.get('/api/operations').json()['audit']]
+        assert {'skill_superseded', 'skill_restored', 'skill_restore'} <= set(actions)
+        assert c.get('/api/operations').json()['ledger']['ok']
+
+
+def test_rollback_does_not_restore_a_version_whose_material_changed(env):
+    with make(env) as c:
+        c.get('/api/workspace/bootstrap'); did = document(c); publish(c, did)
+        ids = feedback(c, did)
+        v1 = _release(c, ids, ['发行频率'], 6, '第一版')
+        v2 = _release(c, ids, ['发行频率'], 5, '第二版')
+        login(c, 'editor'); did2 = document(c, version=2, text=TEXT + '\n补充：发行频率调整需重新审批。')
+        login(c, 'reviewer'); publish(c, did2)
+        r = c.post('/api/skills/' + v2, json={'action': 'rollback'}).json()
+        assert '未恢复' in r['restore_note'] and '重新回放' in r['restore_note']
+        assert _skills(c)[v1]['status'] == 'superseded'
