@@ -21,9 +21,36 @@ TEMPLATES={'direct':'先直接回答，再列出依据与待确认事项。','ch
 
 def now(): return datetime.now(timezone.utc).isoformat()
 def uid(): return uuid.uuid4().hex
+AUDIT_KEEP=300
+def _entry_hash(entry):
+    body={k:v for k,v in entry.items() if k!='hash'}
+    return digest(json.dumps(body,ensure_ascii=False,sort_keys=True,default=str))
 def audit(state,action,actor,**details):
-    state['audit'].append(dict(id=uid(),at=now(),action=action,actor=actor,**details))
-    state['audit']=state['audit'][-300:]
+    # Append-only, hash-chained ledger: every entry carries the previous entry's hash,
+    # so editing or deleting a kept entry breaks the chain and shows up in verify_ledger.
+    log=state['audit']
+    prev=(log[-1].get('hash') or 'legacy') if log else state.get('audit_anchor','genesis')
+    entry=dict(id=uid(),at=now(),action=action,actor=actor,**details,prev=prev)
+    entry['hash']=_entry_hash(entry)
+    log.append(entry)
+    if len(log)>AUDIT_KEEP:
+        state['audit_anchor']=log[-AUDIT_KEEP-1].get('hash') or 'legacy'
+        state['audit_trimmed']=state.get('audit_trimmed',0)+len(log)-AUDIT_KEEP
+        state['audit']=log[-AUDIT_KEEP:]
+
+def verify_ledger(state):
+    log=state.get('audit',[]);legacy=0;expected=None;checked=0
+    for i,e in enumerate(log):
+        if 'hash' not in e:
+            legacy+=1;expected='legacy';continue
+        if expected is None:
+            expected=state.get('audit_anchor','genesis') if i==0 else 'legacy'
+        if e.get('prev')!=expected or _entry_hash(e)!=e['hash']:
+            return dict(ok=False,checked=checked,legacy=legacy,broken_at=e.get('id'),action=e.get('action'),
+                        detail='第 %d 条记录与前一条的哈希链不一致：可能被修改或删除' % (i+1))
+        expected=e['hash'];checked+=1
+    return dict(ok=True,checked=checked,legacy=legacy,trimmed=state.get('audit_trimmed',0),head=expected if checked else None,
+                detail='哈希链完整：%d 条记录逐条核对通过' % checked + ('；另有 %d 条早期记录没有哈希，未纳入核对' % legacy if legacy else ''))
 
 def owner(request):
     token=request.cookies.get('jinshu_owner','')
@@ -297,7 +324,7 @@ def dashboard(state):
     lessons=sorted(state.get('lessons',{}).values(),key=lambda k:k['created_at'],reverse=True)[:50]
     return dict(lessons=lessons,review_alerts=([a for a in ordered if a['status']=='open']+[a for a in ordered if a['status']!='open'])[:100],
         documents=[{k:v for k,v in d.items() if k not in ('chunks','text')} for d in state['documents'].values()],
-        feedback=feedback,skills=[s|{'metrics':skill_metrics(state,s['id'])} for s in state['skills'].values()],audit=state['audit'][-50:],
+        feedback=feedback,skills=[s|{'metrics':skill_metrics(state,s['id'])} for s in state['skills'].values()],audit=state['audit'][-50:],ledger=verify_ledger(state),
         metrics={'answered_turns':len(turns),'feedback_count':total,'resolved_count':resolved,**rates,
                  'categories':{k:sum(f['category']==k for f in feedback if not f['resolved']) for k in CATEGORIES},
                  'scope':'本空间实际保存记录；没有反馈不算解决；与历史离线评测及真实机构业务收益分开'},

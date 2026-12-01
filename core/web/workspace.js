@@ -131,6 +131,7 @@
     ops=await api('/api/operations');by('ops-metrics').replaceChildren();
     for(const [label,value] of [['已保存回答',ops.metrics.answered_turns],['已反馈问题',ops.metrics.feedback_count],['明确解决率',pct(ops.metrics.resolution)],['反馈覆盖率',pct(ops.metrics.feedback_coverage)]]){const c=card(label);c.append(el('strong',String(value),'metric-number'));by('ops-metrics').append(c);}
     by('ops-alerts').replaceChildren(...ops.alerts.map(a=>el('p',a.message,'warning danger')));
+    if(ops.ledger)by('ops-alerts').append(el('p',`审计台账：${ops.ledger.detail}`,ops.ledger.ok?'muted ledger-ok':'warning danger ledger-broken'));
     renderRevisionAlerts(ops.review_alerts||[]);
     renderLessons(ops.lessons||[]);
     by('feedback-list').replaceChildren();

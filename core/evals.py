@@ -137,7 +137,7 @@ def run() -> dict:
     from . import VERSION
     report = {'version': VERSION, 'compute': compute(),
               'intent_dev': _intent('golden/intent_cases.json', '意图与参数·开发集'),
-              'intent_holdout': _intent('holdout/intent_holdout.json', '意图与参数·留出集'),
+              'intent_holdout': _intent('holdout/intent_holdout_v3.json', '意图与参数·留出集 v3'),
               'numbers': numbers(),
               'scope': '规则与确定性工具的离线评测；不含模型生成质量，样本小，只能说明这些用例上的表现。'}
     try:

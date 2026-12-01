@@ -152,9 +152,24 @@ def summarize(tool: str, result: dict) -> list[str]:
     return lines[:12]
 
 
+def check_product(code: str, sources: dict | None) -> None:
+    """Stop before computing when the product code is not in the product table, with close matches."""
+    from .suggest import did_you_mean
+    from .templates import load_csv
+    rows = sources['products.csv'] if sources else load_csv('products.csv')
+    codes = [str(r.get('产品编码', '')).strip() for r in rows if isinstance(r, dict)]
+    if code in codes:
+        return
+    near = did_you_mean(code, codes)
+    hint = f'是否指 {"、".join(near)}？' if near else '请核对编码。'
+    raise Blocked(f'产品编码 {code} 不在产品表中，未执行计算。{hint}', ['product'])
+
+
 def run(tool: str, values: dict, mode: str, documents: list[dict]) -> dict:
     clean = normalize_values(tool, values)
     sources, use_examples, data_label = resolve_sources(tool, mode, documents)
+    if tool == 'wealth_benchmark':
+        check_product(clean['product'], sources)
     result = execute(tool, clean, examples=use_examples, sources=sources)
     return {'tool': tool, 'values': clean, 'data_source': data_label,
             'summary': summarize(tool, result), 'tool_result': result,

@@ -46,6 +46,7 @@
     for(const key of s.required_params||[]){
       const label=text('label',(s.inputs||{})[key]||key);const input=document.createElement('input');
       input.dataset.param=key;input.value=(s.values||s.prefill||{})[key]??'';label.append(input);form.append(label);
+      if(key==='product')window.attachSuggest?.(input,'product');
     }
     const label=text('label','数据来源');const select=document.createElement('select');select.dataset.mode='1';
     const options=[];if(CALENDAR_TOOLS.includes(s.tool))options.push(['cn_calendar','内置2026中国节假日日历']);

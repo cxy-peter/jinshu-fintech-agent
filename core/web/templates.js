@@ -133,6 +133,6 @@
     for(const t of templates){const b=text('button',t.name);b.type='button';b.dataset.tool=t.tool;b.onclick=()=>render(t.tool);picker.append(b);}
   }
   async function open(tool){try{await load();render(tool||selected?.tool||'weekly_report');tab('templates');}catch(e){notice(e.message);}}
-  window.templatesBridge={open,resultView,load};
+  window.templatesBridge={open,resultView,load,table};
   for(const b of document.querySelectorAll('[data-tab="templates"]'))b.addEventListener('click',()=>open(selected?.tool||'weekly_report'));
 })();
