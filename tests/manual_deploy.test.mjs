@@ -40,17 +40,18 @@ test('cleanup retries and never throws instead of original deploy error',()=>{le
 test('cleanup success is observable',()=>assert.equal(cleanupTemporary('unused',()=>{}),true));
 test('launcher help does not call network',()=>{const r=spawnSync(process.execPath,[path.join(root,'scripts/manual_deploy.mjs'),'--help'],{encoding:'utf8'});assert.equal(r.status,0);assert.match(r.stdout,/DEPLOY PRODUCTION/);});
 test('both launchers use shared core index:app',()=>{for(const n of ['start_local.sh','start_local.bat']){const s=fs.readFileSync(path.join(root,n),'utf8');assert.ok(s.includes('-m uvicorn index:app'));assert.ok(!s.includes('-m jinshu serve'));}});
-for(const fail of [false,true])test('actual child-process deploy flow with stub CLI; failure='+fail,t=>{
+for(const fail of [false,true,'inspect'])test('actual child-process deploy flow with stub CLI; failure='+fail,t=>{
  const f=fixture(t);fs.mkdirSync(path.join(f.source,'scripts'),{recursive:true});for(const n of ['manual_deploy.mjs','prepare_deployment.mjs'])fs.copyFileSync(path.join(root,'scripts',n),path.join(f.source,'scripts',n));
  fs.mkdirSync(path.join(f.source,'.vercel'));fs.writeFileSync(path.join(f.source,'.vercel/project.json'),JSON.stringify({orgId:'team_test',projectId:'prj_test',projectName:'test-workbench'}));
  const bin=path.join(f.dir,'bin'),log=path.join(f.dir,'calls.jsonl');fs.mkdirSync(bin);
- const fake=path.join(bin,'fake.cjs');fs.writeFileSync(fake,`const fs=require('node:fs');const a=process.argv.slice(2);fs.appendFileSync(process.env.JINSHU_TEST_LOG,JSON.stringify(a)+'\\n');if(process.env.JINSHU_TEST_FAIL==='1'&&a.includes('deploy')&&!a.includes('--dry'))process.exit(17);console.log('stub-only');`);
+ const fake=path.join(bin,'fake.cjs');fs.writeFileSync(fake,`const fs=require('node:fs');const a=process.argv.slice(2);fs.appendFileSync(process.env.JINSHU_TEST_LOG,JSON.stringify(a)+'\\n');if(process.env.JINSHU_TEST_FAIL==='1'&&a.includes('deploy')&&!a.includes('--dry'))process.exit(17);if(process.env.JINSHU_TEST_FAIL==='inspect'&&a.includes('inspect'))process.exit(1);console.log('stub-only');`);
  if(process.platform==='win32')fs.writeFileSync(path.join(bin,'npx.cmd'),`@echo off\r\nnode "${fake}" %*\r\nexit /b %errorlevel%\r\n`);
  else fs.writeFileSync(path.join(bin,'npx'),`#!/bin/sh\nexec "${process.execPath}" "${fake}" "$@"\n`,{mode:0o755});
- const r=spawnSync(process.execPath,[path.join(f.source,'scripts/manual_deploy.mjs'),'preview'],{encoding:'utf8',env:{...process.env,PATH:bin+path.delimiter+process.env.PATH,JINSHU_TEST_LOG:log,JINSHU_TEST_FAIL:fail?'1':'0'}});
- assert.equal(r.status,fail?1:0,r.stdout+r.stderr);assert.ok(!r.stderr.includes('DEP0190'));
+ const r=spawnSync(process.execPath,[path.join(f.source,'scripts/manual_deploy.mjs'),'preview'],{encoding:'utf8',env:{...process.env,PATH:bin+path.delimiter+process.env.PATH,JINSHU_TEST_LOG:log,JINSHU_TEST_FAIL:fail==='inspect'?'inspect':fail?'1':'0'}});
+ assert.equal(r.status,fail===true?1:0,r.stdout+r.stderr);assert.ok(!r.stderr.includes('DEP0190'));
  const calls=fs.readFileSync(log,'utf8').trim().split('\n').map(JSON.parse);assert.equal(calls.length,3);assert.ok(calls[0].includes('inspect'));assert.ok(calls[1].includes('--dry'));assert.ok(calls[2].includes('--logs'));assert.ok(!calls.some(a=>a.includes('link')||a.includes('--prod')));
- if(fail)assert.match(r.stderr,/Vercel CLI 失败/);
+ if(fail===true)assert.match(r.stderr,/Vercel CLI 失败.*「Preview 发布」失败（退出码 17）/);
+ if(fail==='inspect')assert.match(r.stdout+r.stderr,/项目核对 project inspect」失败.*继续发布/);
 });
 test('Windows launcher invokes same script, not shell:true JS',()=>{assert.ok(fs.readFileSync(path.join(root,'deploy_vercel.bat'),'utf8').includes('node scripts\\manual_deploy.mjs'));assert.ok(fs.readFileSync(path.join(root,'scripts/manual_deploy.mjs'),'utf8').includes('shell: false'));});
 test('one shared actual default entrypoint',()=>assert.ok(fs.readFileSync(path.join(root,'index.py'),'utf8').includes('from core.app import app')));
