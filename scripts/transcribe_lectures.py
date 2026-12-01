@@ -43,6 +43,9 @@ def pick(lectures: list[dict], only: list[str]) -> list[dict]:
     return [x for x in lectures if any(term in x['title'] or any(term in t for t in x['topics']) for term in only)]
 
 
+_DLL_HANDLES: list = []
+
+
 def _cuda_dlls() -> None:
     """Windows: make the cuBLAS / cuDNN DLLs from the nvidia-* pip packages visible to CTranslate2."""
     if os.name != 'nt':
@@ -50,7 +53,7 @@ def _cuda_dlls() -> None:
     import site
     for base in site.getsitepackages() + [site.getusersitepackages()]:
         for bin_dir in Path(base).glob('nvidia/*/bin'):
-            os.add_dll_directory(str(bin_dir))
+            _DLL_HANDLES.append(os.add_dll_directory(str(bin_dir)))  # keep the handle alive
             os.environ['PATH'] = str(bin_dir) + os.pathsep + os.environ.get('PATH', '')
 
 

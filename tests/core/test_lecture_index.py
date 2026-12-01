@@ -113,3 +113,38 @@ def test_transcribe_script_filters_resumes_and_writes_timestamps(tmp_path):
     text = (tmp_path / 'out' / (mod.safe_name(li.label(index()['lectures'][0])) + '.txt')).read_text(encoding='utf-8')
     assert '[01:05] 初始投资成本的调整' in text and '机器转写稿' in text and '权益法' in prompts[0]
     assert all(x.get('skipped') for x in mod.main(args, model=Fake()))
+
+
+def test_form_feed_text_keeps_page_numbers(tmp_path):
+    from core.private_library import parse_document
+    pages, _, location = parse_document('第一页正文内容\f第二页：存货的初始计量\f'.encode(), name='讲义.txt')
+    assert location == 'physical_pdf_page' and [p['page'] for p in pages] == [1, 2] and '存货' in pages[1]['text']
+    plain, _, loc2 = parse_document('没有分页符'.encode(), name='x.txt')
+    assert loc2 == 'logical_text_section' and len(plain) == 1
+
+
+def test_ocr_script_keeps_text_layers_ocrs_image_pages_and_skips_copy_protected(tmp_path):
+    import importlib.util
+    from pathlib import Path
+
+    import pytest
+    fitz = pytest.importorskip('fitz')
+    pdf = tmp_path / 'handout.pdf'
+    doc = fitz.open()
+    doc.new_page().insert_text((72, 72), 'Inventory is measured at cost. ' * 3)
+    doc.new_page()  # blank page stands in for a scanned slide
+    doc.save(pdf)
+    locked = tmp_path / 'locked.pdf'
+    doc.save(locked, encryption=fitz.PDF_ENCRYPT_AES_256, owner_pw='owner', user_pw='', permissions=fitz.PDF_PERM_PRINT)
+    spec = importlib.util.spec_from_file_location('o', Path(__file__).resolve().parents[2] / 'scripts' / 'ocr_pdf.py')
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    calls = []
+
+    def engine(img):
+        calls.append(img.shape)
+        return [([[0, 10], [50, 10], [50, 20], [0, 20]], '存货按成本计量', 0.99)], None
+    row = mod.convert(pdf, tmp_path, engine)
+    assert row['pages'] == 2 and row['ocr_pages'] == 1 and len(calls) == 1
+    text = (tmp_path / 'handout.txt').read_text(encoding='utf-8').split('\f')
+    assert 'Inventory is measured at cost' in text[0] and text[1].strip() == '存货按成本计量'
+    assert 'skipped' in mod.convert(locked, tmp_path, engine)

@@ -85,8 +85,13 @@ def parse_document(data: bytes, name: str):
             import csv
             rows = list(csv.reader(io.StringIO(body)))
             body = '\n'.join('| ' + ' | '.join(cell.replace('\n', ' ') for cell in row) + ' |' for row in rows)
-        pages = [{'page': 1, 'text': body}]
-        location = 'logical_text_section'
+        if extension == '.txt' and '\f' in body:
+            # Form feeds mark page breaks (pdftotext and scripts/ocr_pdf.py), so page numbers survive.
+            pages = [{'page': i, 'text': t} for i, t in enumerate(body.split('\f'), 1) if t.strip() or i == 1]
+            location = 'physical_pdf_page'
+        else:
+            pages = [{'page': 1, 'text': body}]
+            location = 'logical_text_section'
     if sum(len(p['text']) for p in pages) > MAX_TEXT:
         raise ValueError('提取正文超过600万字，请拆分。')
     if not any(p['text'].strip() for p in pages):
