@@ -12,7 +12,7 @@ def test_golden_sets_and_floors():
     dev = report['intent_dev']
     # Floors are the measured values; a drop means a rule change broke something.
     assert dev['tool_accuracy'] >= 0.95 and dev['param_exact'] == 1.0
-    assert report['intent_holdout']['total'] == 16
+    assert report['intent_holdout']['total'] == 18
 
 
 def test_expected_values_are_hand_written_not_tool_output():
@@ -22,7 +22,7 @@ def test_expected_values_are_hand_written_not_tool_output():
 
 def test_holdout_is_separate_from_dev():
     dev = {c['query'] for c in json.loads((evals.EVALS / 'golden' / 'intent_cases.json').read_text(encoding='utf-8'))['cases']}
-    hold = {c['query'] for c in json.loads((evals.EVALS / 'holdout' / 'intent_holdout.json').read_text(encoding='utf-8'))['cases']}
+    hold = {c['query'] for c in json.loads((evals.EVALS / 'holdout' / 'intent_holdout_v3.json').read_text(encoding='utf-8'))['cases']}
     assert not dev & hold
 
 

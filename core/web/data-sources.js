@@ -4,14 +4,28 @@
   const post=(url,body={})=>api(url,{method:'POST',body:JSON.stringify(body)});
   const button=(label,action)=>{const b=text('button',label);b.type='button';b.onclick=async()=>{b.disabled=true;try{await action();}catch(e){notice(e.message);}finally{b.disabled=false;}};return b;};
   let cloudReady=false,localReady=false;
+  function ingestionPanel(d){
+    const r=d.ingestion,box=text('div','','ingestion card');const t=r.self_test||{};
+    box.append(text('p',`导入报告 · ${({rules:'规则切分',rules_insufficient:'规则未能切分（按整页检索）',model:'模型划分并逐字核验'})[r.method]||r.method} · ${r.entries} 个条目 · 覆盖正文 ${Math.round((r.coverage||0)*100)}% · 自测 ${t.correct??0}/${t.questions??0}（${t.method==='table_of_contents'?'按目录回查':'按标题回查'}）`,'muted'));
+    if(r.method==='rules_insufficient'){const out=text('p','','muted');box.append(text('p','规则没能识别出条目结构。可以让 DeepSeek 只划分条目边界（正文由程序从原文逐字截取并核验），每次处理 4 页。','muted'),
+      button('用 DeepSeek 划分条目',async()=>{let res;do{res=await post(`/api/private-library/${encodeURIComponent(d.id)}/segment`);out.textContent=`已处理 ${res.pages_done||0}/${res.pages_total||'?'} 页，条目 ${res.entries}，本批退回 ${(res.rejected||[]).length} 条`;}while(!res.done);await refresh();}),out);}
+    const open=(d.review||[]).filter(x=>x.status==='open');
+    box.append(text('p',open.length?`待你复核 ${open.length} 项（只列系统发现的例外，不需要逐条通读）`:'没有需要复核的例外。',open.length?'warning':'muted'));
+    for(const item of open.slice(0,20)){const row=text('div','','review-item');const note=document.createElement('input');note.placeholder='复核结论';note.maxLength=300;
+      row.append(text('span',`[${({low_coverage:'覆盖率低',self_test:'自测未过',ocr_needed:'需OCR',conflict:'说法冲突',correction:'用户纠错',sample:'高频抽查'})[item.kind]||item.kind}] ${item.detail}`),note,
+        button('已复核',async()=>{if(!note.value.trim()){notice('请写明复核结论。');return;}await post(`/api/private-library/${encodeURIComponent(d.id)}/review/${item.id}`,{note:note.value});await refresh();}));
+      box.append(row);}
+    return box;
+  }
   async function refresh(){
     await window.workspaceReady;
     const result=await api('/api/private-library');cloudReady=true;
     by('private-chat-status').textContent=`我的云端资料 ${result.documents.length} 份 · 当前浏览器专属`;
     by('cloud-list').replaceChildren();
     for(const d of result.documents){const line=text('article','','doc-item'),open=button(d.title,()=>openSource({origin:'private_cloud',doc_id:d.id,page:1}));
-      line.append(open,text('span',`${d.pages} ${d.location_kind==='logical_text_section'?'文本段':'页'} · ${d.characters.toLocaleString()}字`),button('移出检索',async()=>{await api('/api/private-library/'+encodeURIComponent(d.id),{method:'DELETE'});await refresh();}));
+      line.append(open,text('span',`${d.pages} ${d.location_kind==='logical_text_section'?'文本段':'页'} · ${d.characters.toLocaleString()}字${d.entries?' · '+d.entries+' 个条目':''}`),button('移出检索',async()=>{await api('/api/private-library/'+encodeURIComponent(d.id),{method:'DELETE'});await refresh();}));
       by('cloud-list').append(line);
+      if(d.ingestion)by('cloud-list').append(ingestionPanel(d));
     }
     if(!result.documents.length)by('cloud-list').append(text('p','还没有云端个人资料。上传后会自动进入问答检索范围。','muted'));
   }

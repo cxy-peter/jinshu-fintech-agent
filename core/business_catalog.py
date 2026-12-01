@@ -21,7 +21,8 @@ _SPECS = [
      ['从2026-11-09起，期限90天，每两周发行，共3期，生成排期'],
      ['发送计划需覆盖完整的已确认日历；调休周末也禁止发送。', '成立日仍遵循输入营业日历；结果为待复核草稿，不发邮件。'],
      r'排期|发行计划|募集日期|成立日期|发送计划|周末.{0,6}发送|节假日.{0,6}发送'
-     r'|(?:每周|每两周|每二周|每2周|双周|单周|每\s*(?:7|14)\s*天)\S{0,4}发行'),
+     r'|(?:每周|每两周|每二周|每2周|双周|单周|每\s*(?:7|14)\s*天)\S{0,4}发行'
+     r'|每\s*(?:周|两周|二周|2周)\s*发\s*(?:一|1)\s*(?:期|批)'),
     ('material_fill', '发行材料预览', '把同一次排期的日期和产品名称带入发行材料预览。',
      ['为产品名称“模拟稳健一号”生成发行材料，从2026-11-09起，期限90天，每周发行3期'],
      ['线上输出结构化材料预览；本地 Python Skill 可生成 Word。', '材料与排期共用计算结果，仍需人工核对模板和条款。'],
@@ -103,25 +104,33 @@ def _values(tool: str, query: str) -> dict:
     if tool in ('issuance', 'material_fill'):
         if len(dates) == 1:
             values['start'] = dates[0]
-        for key, pattern, lo, hi in [
-            ('term_days', r'(?:期限|存续期|存续|(?<=天)或(?:者)?)\s*(\d{1,4})\s*(?:个)?(?:自然)?天', 1, 3650),
-            ('count', r'(?:共|计划|发行|排)?\s*([一二两三四五六七八九十零]{1,3}|\d{1,2})\s*(?:期|批)(?!限)', 1, 20),
-        ]:
-            n = _one_number(pattern, query, lo, hi)
-            if n is not None:
-                values[key] = n
+        term = _one_number(r'(?:期限|存续期|存续|(?<=天)或(?:者)?)\s*(\d{1,4})\s*(?:个)?(?:自然)?天', query, 1, 3650)
+        if term is not None:
+            values['term_days'] = term
+        # "每周发一期" describes the rhythm, not the number of batches; drop it before counting.
+        counted = re.sub(r'每\s*(?:周|两周|二周|2周|\d+\s*天)\s*(?:发行?|一次)?\s*(?:一|1)\s*(?:期|批)', ' ', query)
+        total = _one_number(r'(?:一共|总共|合计|共计|共)\s*([一二两三四五六七八九十零]{1,3}|\d{1,2})\s*(?:期|批)(?!限)', counted, 1, 20)
+        count = total if total is not None else _one_number(
+            r'(?:计划|发行|排)?\s*([一二两三四五六七八九十零]{1,3}|\d{1,2})\s*(?:期|批)(?!限)', counted, 1, 20)
+        if count is not None:
+            values['count'] = count
         fortnight = bool(re.search(r'双周|每(?:两|二|2)周|每\s*14\s*天|周期\s*14\s*天', query))
         weekly = bool(re.search(r'每周|单周|每(?:一|1)周|每\s*7\s*天|周期\s*7\s*天', query))
         if fortnight != weekly:
             values['frequency_days'] = 14 if fortnight else 7
         if tool == 'material_fill':
             names = re.findall(r'产品名称\s*[：:=]?\s*[“"「]([^”"」\n]{1,100})[”"」]', query)
+            if not names:  # quoted name anywhere, or "把/为/给 X 的(产品)发行书/材料"
+                names = re.findall(r'[“"「]([^”"」\n]{2,60})[”"」]', query) or re.findall(
+                    r'(?:把|为|给)\s*([^\s，,。；;：:“”"「」]{2,30}?)\s*的\s*(?:产品)?(?:发行书|发行材料|材料)', query)
             if len(set(names)) == 1:
                 values['product_name'] = names[0]
     elif tool == 'wealth_benchmark':
         if len(dates) == 2 and dates[0] < dates[1]:
             values.update(start=dates[0], end=dates[1])
         products = re.findall(r'产品编码\s*[：:=]?\s*([A-Za-z0-9_-]{1,64})(?![A-Za-z0-9_-])', query)
+        if not products:  # bare product-code shape such as SIM0002; still must be the only one
+            products = re.findall(r'(?<![A-Za-z0-9_-])([A-Z]{2,6}\d{3,8})(?![A-Za-z0-9_-])', query)
         if len(set(products)) == 1:
             values['product'] = products[0]
     elif tool == 'statements':
@@ -143,12 +152,45 @@ def _values(tool: str, query: str) -> dict:
     return values
 
 
+# Second pass when no precise pattern matched: a business object plus either an
+# action word or a concrete parameter. Objects and actions are written per tool,
+# not per test question, so new phrasings of the same task are covered.
+_LEXICON = {
+    'material_fill': (r'发行材料|发行书|发行公告|产品说明书|材料模板', None),
+    'issuance': (r'排期|发行计划|发行节奏|募集|成立日|到期日|发行日|发几期|每(?:周|两周|二周|2周)\s*(?:一|1)\s*期|双周.{0,6}发行', None),
+    'wealth_benchmark': (r'对标|同业|同类|可比|业绩比较|净值表现|收益对比|分位', r'产品|净值|收益|[A-Z]{2,6}\d{3,8}'),
+    'weekly_report': (r'周报|月报|报表数据|登记编码', r'清洗|质检|检查|缺失|重复|丢|前导零|千分位|格式'),
+    'onboarding': (r'开户|KYC', r'阶段|节点|字段|采集|信息'),
+    'kep': (r'案件|KEP', r'邮件|回复|匹配'),
+    'strategy': (r'策略|阈值|feature\s*=|threshold\s*=', r'候选|阈值|特征|event|feature|规则'),
+    'statements': (r'三表|三张表|财务报表|资产负债表|现金流量表|利润表|期末现金|现金流', r'勾稽|对上|对得上|平衡|核对|检查|等式|一致'),
+}
+_ACTION = re.compile(r'帮我|帮忙|请|核对|核一下|检查|查一下|生成|做一下|做一份|做个|排一下|安排|算一下|比一下|比较|对标|清洗|质检|看看|看一下|对不上|有没有|能不能|是否')
+_PARAM = re.compile(r'\d{4}[-/年]\d{1,2}[-/月]\d{1,2}|[A-Z]{2,6}\d{3,8}|\b(?:feature|event|threshold)\s*=|第\s*[一二三四1-4]\s*(?:阶段|节点)|\d{4}\s*年')
+
+
+def _lexicon_matches(query: str) -> list[str]:
+    hits = []
+    for tool, (objects, companions) in _LEXICON.items():
+        if not re.search(objects, query, re.I):
+            continue
+        if companions and not re.search(companions, query, re.I):
+            continue
+        if _ACTION.search(query) or _PARAM.search(query):
+            hits.append(tool)
+    return hits
+
+
 def suggest(query: str) -> list[dict]:
     """Suggest at most two workflows from explicit terms; never execute a task."""
     if not isinstance(query, str) or not query.strip():
         return []
     query = query[:8000]
     matches = [item for item, spec in zip(catalog(), _SPECS) if re.search(spec[-1], query, re.I)]
+    if not matches:
+        wanted = _lexicon_matches(query)
+        matches = [item for item in catalog() if item['tool'] in wanted]
+        matches.sort(key=lambda item: wanted.index(item['tool']))
     # A material request already includes the issuance calculation.
     if any(item['tool'] == 'material_fill' for item in matches):
         matches = [item for item in matches if item['tool'] != 'issuance']

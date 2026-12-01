@@ -311,6 +311,31 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
                     'elapsed_ms': round((time.monotonic()-start)*1000), 'persistence': 'not_stored_server_side',
                     'business_suggestions': [] if blocked['rule'] == 'personal_data' else business_suggestions,
                     'business_action_executed': False, 'route': route}
+        if d.use_private_library and route['rule'].startswith('concept'):
+            # Study notes imported as entries: a question naming an entry is answered
+            # with that entry's own text and page. No model, no paraphrase.
+            entries = await private_library.lookup_entries(workspace, d.query, request)
+            if entries:
+                from .qa_notes import answer_text
+                await private_library.record_hits(workspace, request, entries)
+                sources = [{'source_id': f'S{i + 1}', 'doc_id': e['doc_id'], 'title': e['doc_title'], 'page': e['page'],
+                            'text': e['answer'], 'origin': 'private_cloud', 'version': e['version'], 'entry_title': e['title'],
+                            'entry_key': e['key'], 'location_kind': e['location_kind'], 'section': e['section']}
+                           for i, e in enumerate(entries)]
+                warnings = ['原文直答：内容逐字摘自你导入的学习资料，未经机构审核；资料本身可能有错，发现问题请点“这条有误”。']
+                warnings += [f"该条目有待核的更正：{e['open_correction']}" for e in entries if e.get('open_correction')]
+                return {'answer': answer_text(entries, entries[0]['doc_title']), 'sources': sources, 'warnings': warnings,
+                        'model_call': {'provider': 'none', 'model': 'not_called', 'latency_ms': 0, 'usage': {},
+                                       'inference_verified': False, 'status': 'not_called'},
+                        'verification': {'status': 'source_verbatim', 'cited_ids': [s['source_id'] for s in sources]},
+                        'quality_gate': {'status': 'source_verbatim', 'label': '资料原文直答',
+                                         'gaps': ['第三方学习资料，未经审核']},
+                        'route': {**route, 'tier': 'knowledge', 'rule': 'entry_direct',
+                                  'reason': '问题点名了已导入资料中的条目，直接给出条目原文和页码。'},
+                        'retrieval': {'mode': 'entry_lookup', 'hits': len(sources), 'model_called': False},
+                        'trace_id': str(uuid.uuid4()), 'trace': [{'stage': 'route', **route}, {'stage': 'entry_lookup', 'hits': len(sources)}],
+                        'elapsed_ms': round((time.monotonic()-start)*1000), 'persistence': 'not_stored_server_side',
+                        'business_suggestions': [], 'business_action_executed': False, 'entry_answer': True}
         if quick:
             sources, governed = [], None
             diagnostics = {'skipped': 'quick_route', 'hits': 0, 'elapsed_ms': 0, 'model_called': False}
@@ -331,6 +356,8 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
                     'elapsed_ms': round((time.monotonic()-start)*1000), 'persistence': 'not_stored_server_side',
                     'business_suggestions': business_suggestions, 'route': route,
                     'business_action_executed': False}
+        from .evidence import clean_sources, quality_gate
+        sources, hygiene = clean_sources(sources)
         rerank_call = None
         if d.reranker == 'deepseek' and len(sources) > 1:
             # Model may only reorder authorized candidate IDs; it cannot add sources.
@@ -394,6 +421,11 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
         if verification['numbers']['weak_only']:
             notices.append('以下数字只出现在未审核资料或示例中，正式使用前须回到已审核资料核对：'
                            + '、'.join(w['figure'] for w in verification['numbers']['weak_only']))
+        if hygiene['injection_flagged']:
+            notices.append('检索片段中有疑似写给模型的指令，已移除后作答：' + '、'.join(hygiene['injection_flagged'][:3]))
+        if hygiene['merged_duplicates']:
+            notices.append(f"{len(hygiene['merged_duplicates'])} 段内容与其他资料重复（多为转载），按同一来源计。")
+        gate = quality_gate(sources=sources, verification=verification, quick=quick, hygiene=hygiene)
         if quick:
             notices.append('快答：一般概念解释，未检索机构资料，不代表机构规定；需要机构口径时请开启资料库或换成具体问法。')
         elif not sources:
@@ -404,12 +436,12 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
             notices.append('引用中含项目合成示例，不是真实机构制度或正式监管规定。')
         result = {'answer': answer, 'sources': sources, 'warnings': notices, 'model_call': call,
                 'retrieval': diagnostics,
-                'business_suggestions': business_suggestions, 'route': route,
+                'business_suggestions': business_suggestions, 'route': route, 'quality_gate': gate, 'evidence_hygiene': hygiene,
                 'verification': verification, 'trace_id': str(uuid.uuid4()),
                 'trace': [{'stage': 'input', 'status': 'ok'}, {'stage': 'route', **route},
                           {'stage': 'keyword_retrieval', 'hits': len(sources), 'skipped': quick},
                           {'stage': 'model', **call}, {'stage': 'citation_check', **verification},
-                          {'stage': 'number_check', **verification['numbers']}],
+                          {'stage': 'number_check', **verification['numbers']}, {'stage': 'quality_gate', **gate}],
                 'elapsed_ms': round((time.monotonic()-start)*1000),
                 'persistence': 'not_stored_server_side', 'business_action_executed': False}
         await private_library.verify(workspace, sources, request)
@@ -428,7 +460,7 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
                 {'stage':'retrieval','mode':governed['retrieval_mode'],'hits':len(sources)},
                 {'stage':'rerank','mode':d.reranker,'call':rerank_call},
                 {'stage':'lessons','used':[{'id':k['id'],'version':k['version'],'tags':k['tags']} for k in lesson_cards]},
-                {'stage':'answer',**call},{'stage':'verify',**verification},{'stage':'number_check',**verification['numbers']},
+                {'stage':'answer',**call},{'stage':'verify',**verification},{'stage':'number_check',**verification['numbers']},{'stage':'evidence_hygiene',**hygiene},{'stage':'quality_gate',**gate},
                 {'stage':'policy','skill_id':governed['skill']['id'] if governed['skill'] else None,'group':governed['group']}]
             if d.persist:
                 result.update(await save_answer(workspace,d,request,governed,result))
@@ -473,6 +505,43 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
         from .business_catalog import catalog as business_catalog
         return {'capabilities': business_catalog(), 'source_repository': 'cxy-peter/jinshu-fintech-agent',
                 'automatic_execution': False}
+
+    @app.post('/api/private-library/{did}/segment')
+    async def segment_with_model(did: str, request: Request, c=Depends(authorize)):
+        """Model fallback for documents the rules could not split: a few pages per call, boundaries only."""
+        import gzip as _gzip
+        from . import ingest
+        from .reference_library import ReferenceStore
+        oid = private_library.owner(request)
+        state = await workspace.read()
+        row = state.get('private_documents', {}).get(did)
+        if not row or row['owner'] != oid:
+            raise HTTPException(404, '个人资料不存在。')
+        if row.get('ingestion', {}).get('method') == 'rules':
+            raise ValueError('这份资料规则切分已覆盖，不需要模型划分。')
+        ref = ReferenceStore(workspace)
+        pages = json.loads(_gzip.decompress(await ref.get(row['blob'])))['documents'][0]['pages']
+        start_index = int(row.get('segment_next', 0))
+        if start_index >= len(pages):
+            return {'done': True, 'entries': row.get('entries', 0), 'model_called': False}
+        batch = ingest.numbered_lines(pages[start_index:start_index + ingest.MODEL_PAGES_PER_CALL])
+        reply, call = await invoke(request, c, ingest.segment_prompt(batch), 1500)
+        accepted, problems = ingest.verify_segments(batch, ingest.parse_json_array(reply))
+        existing = await private_library.load_entries(ref, row) if row.get('entries') else []
+        merged = existing + accepted
+        blob = 'private_entries:' + did
+        await ref.put(blob, _gzip.compress(json.dumps(merged, ensure_ascii=False).encode(), mtime=0))
+        next_index = start_index + len(batch)
+        def save(st):
+            r = st['private_documents'][did]
+            r.update(entries=len(merged), entries_blob=blob, segment_next=next_index)
+            if next_index >= len(pages):
+                r['ingestion'] = ingest.report(pages, merged, 'model')
+                r.setdefault('review', []).extend(private_library.review_item(f['kind'], f['detail']) for f in r['ingestion']['flags'])
+            return r
+        await workspace.mutate(save)
+        return {'done': next_index >= len(pages), 'pages_done': next_index, 'pages_total': len(pages),
+                'accepted': len(accepted), 'rejected': problems[:20], 'entries': len(merged), 'model_call': call}
 
     @app.get('/api/sql/schema')
     async def sql_schema(c=Depends(authorize)):

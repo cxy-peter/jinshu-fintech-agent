@@ -6,6 +6,10 @@ import time
 import httpx
 from .config import Configuration
 
+MAX_RETRIES = 2
+BACKOFF_SECONDS = 1.0  # first wait; doubles each retry
+RETRYABLE = {'MODEL_RATE_LIMITED', 'MODEL_UPSTREAM_ERROR'}
+
 class ModelFailure(Exception):
     def __init__(self, code: str, message: str, status: int = 502):
         self.code, self.message, self.status = code, message, status
@@ -49,8 +53,29 @@ async def complete(config: Configuration, messages: list[dict], *, transport=Non
                         raise ModelFailure('MODEL_RESPONSE_TOO_LARGE', '模型返回内容超出安全大小限制。')
                     parts.append(part)
                 return json.loads(b''.join(parts))
+    attempts = 0
+
+    async def with_retry():
+        # Retry only failures that can clear on their own (rate limit, upstream 5xx,
+        # network). Never retry auth, balance, bad request or a completed answer.
+        # Backoff 1 s then 2 s, and never past half of the time budget.
+        nonlocal attempts
+        while True:
+            attempts += 1
+            remaining = config.timeout - (time.monotonic() - start)
+            try:
+                return await asyncio.wait_for(call(), timeout=max(1.0, remaining))
+            except ModelFailure as exc:
+                retryable = exc.code in RETRYABLE
+                error = exc
+            except httpx.RequestError as exc:
+                retryable, error = not isinstance(exc, httpx.TimeoutException), exc
+            delay = BACKOFF_SECONDS * 2 ** (attempts - 1)
+            if not retryable or attempts > MAX_RETRIES or time.monotonic() - start + delay > config.timeout / 2:
+                raise error
+            await asyncio.sleep(delay)
     try:
-        data = await asyncio.wait_for(call(), timeout=config.timeout)
+        data = await with_retry()
         choice = data['choices'][0]
         answer = choice['message'].get('content')
         if choice.get('finish_reason') == 'length':
@@ -68,7 +93,7 @@ async def complete(config: Configuration, messages: list[dict], *, transport=Non
         return answer.strip(), {
             'provider': chat.provider, 'requested_model': chat.model, 'model': returned_model,
             'usage': usage, 'latency_ms': round((time.monotonic() - start) * 1000),
-            'status': 'ok', 'inference_verified': transport is None,
+            'status': 'ok', 'attempts': attempts, 'inference_verified': transport is None,
             'verification_scope': 'real_provider_response' if transport is None else 'mock_http_test_only',
         }
     except ModelFailure:

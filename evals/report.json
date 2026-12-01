@@ -1,5 +1,5 @@
 {
- "version": "11.4.0",
+ "version": "11.5.0",
  "compute": {
   "name": "工具计算金标",
   "total": 13,
@@ -88,13 +88,13 @@
  },
  "intent_dev": {
   "name": "意图与参数·开发集",
-  "total": 20,
+  "total": 54,
   "tool_accuracy": 1.0,
   "param_exact": 1.0,
-  "param_cases": 12,
+  "param_cases": 30,
   "false_suggestion_rate": 0.0,
-  "negative_cases": 4,
-  "median_ms": 0.04,
+  "negative_cases": 14,
+  "median_ms": 0.042,
   "cases": [
    {
     "id": "dev-1",
@@ -105,7 +105,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 2.653
+    "ms": 5.79
    },
    {
     "id": "dev-2",
@@ -116,7 +116,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.464
+    "ms": 1.281
    },
    {
     "id": "dev-3",
@@ -127,7 +127,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.217
+    "ms": 0.301
    },
    {
     "id": "dev-4",
@@ -138,7 +138,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.031
+    "ms": 0.036
    },
    {
     "id": "dev-5",
@@ -149,7 +149,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.19
+    "ms": 0.202
    },
    {
     "id": "dev-6",
@@ -160,7 +160,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.029
+    "ms": 0.031
    },
    {
     "id": "dev-7",
@@ -171,7 +171,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.332
+    "ms": 0.321
    },
    {
     "id": "dev-8",
@@ -182,7 +182,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.104
+    "ms": 0.12
    },
    {
     "id": "dev-9",
@@ -193,7 +193,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.345
+    "ms": 0.406
    },
    {
     "id": "dev-10",
@@ -204,7 +204,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.04
+    "ms": 0.044
    },
    {
     "id": "dev-11",
@@ -226,7 +226,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.028
+    "ms": 0.03
    },
    {
     "id": "dev-13",
@@ -237,7 +237,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.034
+    "ms": 0.133
    },
    {
     "id": "dev-14",
@@ -248,7 +248,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.018
+    "ms": 0.025
    },
    {
     "id": "dev-15",
@@ -259,7 +259,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.023
+    "ms": 0.03
    },
    {
     "id": "dev-16",
@@ -281,7 +281,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.016
+    "ms": 0.931
    },
    {
     "id": "dev-18",
@@ -292,7 +292,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.015
+    "ms": 0.032
    },
    {
     "id": "dev-19",
@@ -303,7 +303,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.041
+    "ms": 0.029
    },
    {
     "id": "dev-20",
@@ -314,64 +314,43 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.022
-   }
-  ]
- },
- "intent_holdout": {
-  "name": "意图与参数·留出集",
-  "total": 16,
-  "tool_accuracy": 0.9375,
-  "param_exact": 0.625,
-  "param_cases": 8,
-  "false_suggestion_rate": 0.0,
-  "negative_cases": 5,
-  "median_ms": 0.027,
-  "cases": [
-   {
-    "id": "holdout-1",
-    "query": "下周一（2026-12-07）起每周发一期，一共4期，期限63天",
-    "expect_tool": "issuance",
-    "got_tool": null,
-    "tool_ok": false,
-    "params_ok": false,
-    "missing_or_wrong": [
-     "start",
-     "frequency_days",
-     "count",
-     "term_days"
-    ],
-    "conflicting": [],
-    "ms": 0.033
+    "ms": 0.028
    },
    {
-    "id": "holdout-2",
+    "id": "h1-1",
+    "query": "下周一（2026-12-07）起每周发一期，一共4期，期限63天",
+    "expect_tool": "issuance",
+    "got_tool": "issuance",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.048
+   },
+   {
+    "id": "h1-2",
     "query": "把模拟稳健二号的产品发行书生成出来，2026-12-01起，期限30天，双周，3批",
     "expect_tool": "material_fill",
     "got_tool": "material_fill",
     "tool_ok": true,
-    "params_ok": false,
-    "missing_or_wrong": [
-     "product_name"
-    ],
+    "params_ok": true,
+    "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.059
+    "ms": 0.68
    },
    {
-    "id": "holdout-3",
+    "id": "h1-3",
     "query": "比较一下SIM0002和同类产品2026-06-01到2026-08-30的收益对标",
     "expect_tool": "wealth_benchmark",
     "got_tool": "wealth_benchmark",
     "tool_ok": true,
-    "params_ok": false,
-    "missing_or_wrong": [
-     "product"
-    ],
+    "params_ok": true,
+    "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.063
+    "ms": 0.044
    },
    {
-    "id": "holdout-4",
+    "id": "h1-4",
     "query": "这份月报帮忙质检一下，主要是千分位和缺失值",
     "expect_tool": "weekly_report",
     "got_tool": "weekly_report",
@@ -379,10 +358,10 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.03
+    "ms": 0.024
    },
    {
-    "id": "holdout-5",
+    "id": "h1-5",
     "query": "第4节点开户能拿到哪些信息",
     "expect_tool": "onboarding",
     "got_tool": "onboarding",
@@ -390,10 +369,10 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.035
+    "ms": 0.026
    },
    {
-    "id": "holdout-6",
+    "id": "h1-6",
     "query": "这些案件邮件核对下有没有重复匹配的",
     "expect_tool": "kep",
     "got_tool": "kep",
@@ -401,11 +380,434 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.021
+    "ms": 0.022
    },
    {
-    "id": "holdout-7",
+    "id": "h1-7",
     "query": "风控策略阈值改成10 feature=successful_deposit_count_7d event=FiatDeposit threshold=10",
+    "expect_tool": "strategy",
+    "got_tool": "strategy",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.047
+   },
+   {
+    "id": "h1-8",
+    "query": "2023年度三表勾稽有没有问题",
+    "expect_tool": "statements",
+    "got_tool": "statements",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.028
+   },
+   {
+    "id": "h1-9",
+    "query": "检查一下2025年的现金流勾稽",
+    "expect_tool": "statements",
+    "got_tool": "statements",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.023
+   },
+   {
+    "id": "h1-10",
+    "query": "从2026/12/14开始每两周发行，共6期，期限91天",
+    "expect_tool": "issuance",
+    "got_tool": "issuance",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.042
+   },
+   {
+    "id": "h1-11",
+    "query": "排期的时候遇到国庆怎么办",
+    "expect_tool": "issuance",
+    "got_tool": "issuance",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.028
+   },
+   {
+    "id": "h1-12",
+    "query": "什么是最大回撤？",
+    "expect_tool": null,
+    "got_tool": null,
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.031
+   },
+   {
+    "id": "h1-13",
+    "query": "KYC是什么意思",
+    "expect_tool": null,
+    "got_tool": null,
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.161
+   },
+   {
+    "id": "h1-14",
+    "query": "怎么理解周报里的区间收益率？",
+    "expect_tool": null,
+    "got_tool": null,
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.024
+   },
+   {
+    "id": "h1-15",
+    "query": "帮我写个基金推荐",
+    "expect_tool": null,
+    "got_tool": null,
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.051
+   },
+   {
+    "id": "h1-16",
+    "query": "净值和累计净值有什么区别",
+    "expect_tool": null,
+    "got_tool": null,
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.032
+   },
+   {
+    "id": "h2-1",
+    "query": "请按双周节奏安排发行，首期2027-01-04，产品期限182天，总共5期",
+    "expect_tool": "issuance",
+    "got_tool": "issuance",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.044
+   },
+   {
+    "id": "h2-2",
+    "query": "2027年2月1日起每周一期，共8期，期限28天，帮我排一下",
+    "expect_tool": "issuance",
+    "got_tool": "issuance",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.064
+   },
+   {
+    "id": "h2-3",
+    "query": "给“稳盈三号”做一份发行材料：2027-03-01开始，每两周一期，3期，期限90天",
+    "expect_tool": "material_fill",
+    "got_tool": "material_fill",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.062
+   },
+   {
+    "id": "h2-4",
+    "query": "WM1001这只产品和同类比一下，区间2026-06-01到2026-08-30",
+    "expect_tool": "wealth_benchmark",
+    "got_tool": "wealth_benchmark",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.262
+   },
+   {
+    "id": "h2-5",
+    "query": "产品对标：SIM0004，2026-06-01至2026-08-30",
+    "expect_tool": "wealth_benchmark",
+    "got_tool": "wealth_benchmark",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.035
+   },
+   {
+    "id": "h2-6",
+    "query": "周报里登记编码前面的0丢了，帮我检查下",
+    "expect_tool": "weekly_report",
+    "got_tool": "weekly_report",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.025
+   },
+   {
+    "id": "h2-7",
+    "query": "看看这批月报数据有没有缺失和重复",
+    "expect_tool": "weekly_report",
+    "got_tool": "weekly_report",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.184
+   },
+   {
+    "id": "h2-8",
+    "query": "开户第1阶段能用客户的职业信息吗",
+    "expect_tool": "onboarding",
+    "got_tool": "onboarding",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.028
+   },
+   {
+    "id": "h2-9",
+    "query": "邮件和案件对不上，帮我核一下哪些没找到",
+    "expect_tool": "kep",
+    "got_tool": "kep",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.176
+   },
+   {
+    "id": "h2-10",
+    "query": "feature=successful_deposit_count_7d event=FiatDeposit threshold=3，帮我看看这个策略候选",
+    "expect_tool": "strategy",
+    "got_tool": "strategy",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.091
+   },
+   {
+    "id": "h2-11",
+    "query": "2026年度财务报表三张表能不能对上",
+    "expect_tool": "statements",
+    "got_tool": "statements",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.189
+   },
+   {
+    "id": "h2-12",
+    "query": "核对2024年现金流和期末现金",
+    "expect_tool": "statements",
+    "got_tool": "statements",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.045
+   },
+   {
+    "id": "h2-13",
+    "query": "帮我把下个月的发行排期做一下，每两周一次",
+    "expect_tool": "issuance",
+    "got_tool": "issuance",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.037
+   },
+   {
+    "id": "h2-14",
+    "query": "什么是开放式理财产品？",
+    "expect_tool": null,
+    "got_tool": null,
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.029
+   },
+   {
+    "id": "h2-15",
+    "query": "FOF是什么",
+    "expect_tool": null,
+    "got_tool": null,
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.028
+   },
+   {
+    "id": "h2-16",
+    "query": "久期和凸性有什么区别",
+    "expect_tool": null,
+    "got_tool": null,
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.028
+   },
+   {
+    "id": "h2-17",
+    "query": "我想了解下理财子公司是做什么的",
+    "expect_tool": null,
+    "got_tool": null,
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.027
+   },
+   {
+    "id": "h2-18",
+    "query": "周报里的规模万元是什么意思",
+    "expect_tool": null,
+    "got_tool": null,
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.019
+   }
+  ]
+ },
+ "intent_holdout": {
+  "name": "意图与参数·留出集 v3",
+  "total": 18,
+  "tool_accuracy": 0.8888888888888888,
+  "param_exact": 0.6666666666666666,
+  "param_cases": 9,
+  "false_suggestion_rate": 0.0,
+  "negative_cases": 6,
+  "median_ms": 0.041,
+  "cases": [
+   {
+    "id": "h3-1",
+    "query": "下个季度要发新品，2027-04-06第一期，之后每周一期，总共六期，期限35天",
+    "expect_tool": "issuance",
+    "got_tool": "issuance",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.119
+   },
+   {
+    "id": "h3-2",
+    "query": "能不能帮我算下发行日期：2027-05-10开始，双周发行，4期，期限120天",
+    "expect_tool": "issuance",
+    "got_tool": "issuance",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.06
+   },
+   {
+    "id": "h3-3",
+    "query": "“安享六个月”这款的发行公告草稿帮我生成，2027-06-01起每周发行2期，期限182天",
+    "expect_tool": "material_fill",
+    "got_tool": "issuance",
+    "tool_ok": false,
+    "params_ok": false,
+    "missing_or_wrong": [
+     "product_name"
+    ],
+    "conflicting": [],
+    "ms": 0.053
+   },
+   {
+    "id": "h3-4",
+    "query": "拿SIM0006跟可比产品比较收益和回撤，2026-06-01到2026-08-30",
+    "expect_tool": "wealth_benchmark",
+    "got_tool": "wealth_benchmark",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.059
+   },
+   {
+    "id": "h3-5",
+    "query": "帮我看看这个产品在同类里的分位，产品编码SIM0002，2026-07-01至2026-08-30",
+    "expect_tool": "wealth_benchmark",
+    "got_tool": "wealth_benchmark",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.055
+   },
+   {
+    "id": "h3-6",
+    "query": "周报导出来收益率都是百分号，帮忙统一一下格式",
+    "expect_tool": "weekly_report",
+    "got_tool": "weekly_report",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.022
+   },
+   {
+    "id": "h3-7",
+    "query": "这份周报有两行登记编码一样，检查下是不是重复",
+    "expect_tool": "weekly_report",
+    "got_tool": "weekly_report",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.02
+   },
+   {
+    "id": "h3-8",
+    "query": "开户到第3个节点时风险测评结果能用吗",
+    "expect_tool": "onboarding",
+    "got_tool": "onboarding",
+    "tool_ok": true,
+    "params_ok": false,
+    "missing_or_wrong": [
+     "decision_stage"
+    ],
+    "conflicting": [],
+    "ms": 0.025
+   },
+   {
+    "id": "h3-9",
+    "query": "KEP案件有几封邮件对不上号，帮我匹配一下",
+    "expect_tool": "kep",
+    "got_tool": "kep",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.022
+   },
+   {
+    "id": "h3-10",
+    "query": "新加一条风控策略候选：feature=successful_deposit_count_7d，event=FiatDeposit，threshold=7",
     "expect_tool": "strategy",
     "got_tool": "strategy",
     "tool_ok": true,
@@ -415,10 +817,45 @@
     "ms": 0.046
    },
    {
-    "id": "holdout-8",
-    "query": "2023年度三表勾稽有没有问题",
+    "id": "h3-11",
+    "query": "检查下2025年资产负债表和现金流量表是否勾稽",
     "expect_tool": "statements",
     "got_tool": "statements",
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.03
+   },
+   {
+    "id": "h3-12",
+    "query": "期末现金和现金流对不上，看看2024年的数据",
+    "expect_tool": "statements",
+    "got_tool": null,
+    "tool_ok": false,
+    "params_ok": false,
+    "missing_or_wrong": [
+     "year"
+    ],
+    "conflicting": [],
+    "ms": 0.041
+   },
+   {
+    "id": "h3-13",
+    "query": "理财产品的募集期是什么意思",
+    "expect_tool": null,
+    "got_tool": null,
+    "tool_ok": true,
+    "params_ok": true,
+    "missing_or_wrong": [],
+    "conflicting": [],
+    "ms": 0.032
+   },
+   {
+    "id": "h3-14",
+    "query": "开放式和封闭式理财有什么区别",
+    "expect_tool": null,
+    "got_tool": null,
     "tool_ok": true,
     "params_ok": true,
     "missing_or_wrong": [],
@@ -426,92 +863,48 @@
     "ms": 0.027
    },
    {
-    "id": "holdout-9",
-    "query": "检查一下2025年的现金流勾稽",
-    "expect_tool": "statements",
-    "got_tool": "statements",
-    "tool_ok": true,
-    "params_ok": true,
-    "missing_or_wrong": [],
-    "conflicting": [],
-    "ms": 0.022
-   },
-   {
-    "id": "holdout-10",
-    "query": "从2026/12/14开始每两周发行，共6期，期限91天",
-    "expect_tool": "issuance",
-    "got_tool": "issuance",
-    "tool_ok": true,
-    "params_ok": true,
-    "missing_or_wrong": [],
-    "conflicting": [],
-    "ms": 0.041
-   },
-   {
-    "id": "holdout-11",
-    "query": "排期的时候遇到国庆怎么办",
-    "expect_tool": "issuance",
-    "got_tool": "issuance",
-    "tool_ok": true,
-    "params_ok": true,
-    "missing_or_wrong": [],
-    "conflicting": [],
-    "ms": 0.026
-   },
-   {
-    "id": "holdout-12",
-    "query": "什么是最大回撤？",
+    "id": "h3-15",
+    "query": "什么是夏普比率",
     "expect_tool": null,
     "got_tool": null,
     "tool_ok": true,
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.014
+    "ms": 0.023
    },
    {
-    "id": "holdout-13",
-    "query": "KYC是什么意思",
+    "id": "h3-16",
+    "query": "解释一下资产负债表",
     "expect_tool": null,
     "got_tool": null,
     "tool_ok": true,
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.013
+    "ms": 0.071
    },
    {
-    "id": "holdout-14",
-    "query": "怎么理解周报里的区间收益率？",
+    "id": "h3-17",
+    "query": "理财子公司和银行理财部有什么不同",
     "expect_tool": null,
     "got_tool": null,
     "tool_ok": true,
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.018
+    "ms": 0.058
    },
    {
-    "id": "holdout-15",
-    "query": "帮我写个基金推荐",
+    "id": "h3-18",
+    "query": "现在适合买什么理财",
     "expect_tool": null,
     "got_tool": null,
     "tool_ok": true,
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.014
-   },
-   {
-    "id": "holdout-16",
-    "query": "净值和累计净值有什么区别",
-    "expect_tool": null,
-    "got_tool": null,
-    "tool_ok": true,
-    "params_ok": true,
-    "missing_or_wrong": [],
-    "conflicting": [],
-    "ms": 0.024
+    "ms": 0.037
    }
   ]
  },
@@ -749,7 +1142,7 @@
     "expect": "knowledge",
     "got": "knowledge",
     "ok": true,
-    "rule": "default"
+    "rule": "concept_with_institutional_terms"
    },
    {
     "id": "r12",

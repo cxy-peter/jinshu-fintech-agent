@@ -64,3 +64,5 @@
 .route-badge{font-size:11px;color:#3f5670;background:#eff4f9;border-radius:6px;padding:4px 8px;margin-top:8px;display:inline-block}
 .lesson-grid{margin-top:22px}
 .upload-check{margin-top:.6rem}.upload-check label{font-weight:600}.import-report{margin-top:.4rem}
+.gate-badge{font-size:11px;border-radius:6px;padding:4px 8px;margin:6px 0 0 6px;display:inline-block}.qg-pass{background:#dcfce7;color:#166534}.qg-partial{background:#fef9c3;color:#854d0e}.qg-general{background:#eff4f9;color:#3f5670}
+.ingestion{margin:6px 0 12px;padding:10px 12px}.review-item{display:grid;grid-template-columns:1fr 180px auto;gap:6px;align-items:center;font-size:12px;margin:4px 0}

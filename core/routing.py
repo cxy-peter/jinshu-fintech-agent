@@ -16,8 +16,8 @@ from pathlib import Path
 QUICK_MAX_TOKENS = 700
 
 _CONCEPT = re.compile(
-    r'什么是|是什么意思|什么意思|是啥|指什么|怎么理解|如何理解|的含义|的定义|定义是|有什么区别|有何区别|区别是什么|'
-    r'解释一下|科普|通俗(?:地)?(?:讲|说)|what\s+is|meaning\s+of', re.I)
+    r'什么是|是什么意思|什么意思|是什么(?!时候)|是啥|指什么|怎么理解|如何理解|的含义|的定义|定义是|有什么区别|有何区别|区别是什么|'
+    r'解释一下|科普|通俗(?:地)?(?:讲|说)|简述|论述|名词解释|what\s+is|meaning\s+of', re.I)
 # Words that point at this institution's own rules, files or data: those need retrieval.
 _INSTITUTIONAL = re.compile(
     r'我们|我司|本公司|公司(?:的|内部)|本行|内部|制度|规定|规范|办法|细则|流程|口径|资料|文件|文档|附件|这份|本次|上传|'
