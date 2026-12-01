@@ -61,3 +61,6 @@
 .legend-item.cell-missing{background:#fee2e2}.legend-item.cell-changed{background:#fef9c3}.legend-item.cell-kept{background:#dcfce7}
 .result-view h4{margin:.8rem 0 .2rem}
 .template-grid>div{min-width:0}#template-detail,.template-result,.result-view{min-width:0;max-width:100%}
+.route-badge{font-size:11px;color:#3f5670;background:#eff4f9;border-radius:6px;padding:4px 8px;margin-top:8px;display:inline-block}
+.lesson-grid{margin-top:22px}
+.upload-check{margin-top:.6rem}.upload-check label{font-weight:600}.import-report{margin-top:.4rem}

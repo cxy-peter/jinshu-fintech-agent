@@ -34,6 +34,8 @@ class Review(Input):
     decision:Literal['approve','reject']
     reason:str=Field(min_length=1,max_length=500)
     external_allowed:StrictBool=False
+class Withdraw(Input):
+    reason:str=Field(default='',max_length=500)
 class Feedback(Input):
     conversation_id:str=Field(max_length=40)
     trace_id:str=Field(max_length=40)
@@ -48,6 +50,16 @@ class Proposal(Input):
     top_k:int=Field(default=6,ge=2,le=8)
     template:Literal['direct','checklist','compare']='direct'
     reason:str=Field(default='',max_length=300)
+class LessonIn(Input):
+    feedback_ids:list[str]=Field(min_length=1,max_length=20)
+    tags:list[str]=Field(min_length=1,max_length=5)
+    lesson:str=Field(min_length=1,max_length=200)
+    must_check:str=Field(default='',max_length=200)
+    invalid_when:str=Field(default='',max_length=200)
+    reason:str=Field(default='',max_length=200)
+class LessonAction(Input):
+    action:Literal['activate','retire']
+    note:str=Field(default='',max_length=200)
 class AlertReview(Input):
     note:str=Field(default='',max_length=300)
 class Action(Input):
@@ -159,6 +171,11 @@ def install(app,authorize,env=None,clock=time.monotonic):
         row=await store.mutate(lambda s:g.publish(s,did,g.actor(s,request),d.decision,d.reason,d.external_allowed))
         return {k:v for k,v in row.items() if k not in ('chunks','text')}
 
+    @app.post('/api/library/{did}/withdraw')
+    async def withdraw(did:str,d:Withdraw,request:Request,c=Depends(authorize)):
+        row=await store.mutate(lambda s:g.withdraw(s,did,g.actor(s,request),d.reason))
+        return {k:v for k,v in row.items() if k not in ('chunks','text')}
+
     @app.post('/api/library/parse/file')
     async def parse_file(d:Parse,request:Request,c=Depends(authorize)):
         g.require(g.actor(await store.read(),request),'editor','reviewer')
@@ -238,6 +255,16 @@ def install(app,authorize,env=None,clock=time.monotonic):
     @app.post('/api/review-alerts/{aid}')
     async def review_alert(aid:str,d:AlertReview,request:Request,c=Depends(authorize)):
         return await store.mutate(lambda s:g.resolve_alert(s,aid,g.actor(s,request),d.note))
+
+    @app.post('/api/lessons')
+    async def propose_lesson(d:LessonIn,request:Request,c=Depends(authorize)):
+        from . import lessons
+        return await store.mutate(lambda s:lessons.propose(s,g.actor(s,request),d.feedback_ids,d.tags,d.lesson,d.must_check,d.invalid_when,d.reason))
+
+    @app.post('/api/lessons/{lid}')
+    async def decide_lesson(lid:str,d:LessonAction,request:Request,c=Depends(authorize)):
+        from . import lessons
+        return await store.mutate(lambda s:lessons.decide(s,lid,g.actor(s,request),d.action,d.note))
 
     @app.post('/api/skills')
     async def propose(d:Proposal,request:Request,c=Depends(authorize)):

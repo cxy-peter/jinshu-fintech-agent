@@ -77,6 +77,18 @@ def publish(state,did,who,decision,reason,external_allowed):
     audit(state,'document_'+decision,who['username'],doc_id=did,version=d['version'])
     return d
 
+def withdraw(state,did,who,reason):
+    """Take reviewed material out of retrieval. Kept for audit; never deleted."""
+    require(who,'reviewer')
+    d=state['documents'].get(did)
+    if not d: raise ValueError('资料不存在')
+    if d['status']!='active': raise ValueError('只有已发布的资料可以下线')
+    if not reason.strip(): raise ValueError('请写明下线理由')
+    d.update(status='withdrawn',withdrawn_by=who['username'],withdrawn_at=now(),withdraw_reason=reason.strip()[:500])
+    flag_revision(state,d,None)
+    audit(state,'document_withdrawn',who['username'],doc_id=did,version=d['version'])
+    return d
+
 def flag_revision(state,old,new):
     """When reviewed material is replaced, list what was built on the old version.
 
@@ -91,20 +103,22 @@ def flag_revision(state,old,new):
         if (old['id'],kind,target) in seen: return
         seen.add((old['id'],kind,target))
         alerts.append(dict(id=uid(),at=now(),status='open',kind=kind,target=target,summary=summary,
-            old_doc=old['id'],old_version=old['version'],new_doc=new['id'],new_version=new['version'],
-            title=new.get('title') or old.get('title','')))
+            old_doc=old['id'],old_version=old['version'],new_doc=new['id'] if new else None,
+            new_version=new['version'] if new else None,withdrawn=new is None,
+            title=(new or old).get('title') or old.get('title','')))
     for f in state['feedback'].values():
         cited=old['id'] in f.get('expected_docs',[]) or any(x.get('doc_id')==old['id'] for x in f.get('sources',[]))
         if cited:
-            add('feedback',f['id'],('样本标注指向旧版本，回放会失效，请改标到新版本或移出样本：' if old['id'] in f.get('expected_docs',[])
-                else '该反馈引用了旧版本，请确认结论在新版本下是否仍成立：')+f['query'][:60])
+            add('feedback',f['id'],(('样本标注指向已下线资料，回放会失效，请改标或移出样本：' if new is None else '样本标注指向旧版本，回放会失效，请改标到新版本或移出样本：')
+                if old['id'] in f.get('expected_docs',[])
+                else ('该反馈引用了已下线资料，请确认结论是否仍成立：' if new is None else '该反馈引用了旧版本，请确认结论在新版本下是否仍成立：'))+f['query'][:60])
     for k in state['skills'].values():
         if k['status'] in ('active','evaluated') and (old['department']=='shared' or k['department']==old['department']):
             add('skill',k['id'],f"策略 {k['id'][:8]}（{k['status']}）绑定的资料已更新，需重新回放后再发布或扩量")
     n=sum(1 for c in state['conversations'].values() for t in c['turns'] if any(x.get('doc_id')==old['id'] for x in t.get('sources') or []))
-    if n: add('conversations',old['id'],f'{n} 条已保存回答引用了旧版本；会话所有者重新打开时会看到改版提示')
+    if n: add('conversations',old['id'],f"{n} 条已保存回答引用了{'已下线资料' if new is None else '旧版本'}；会话所有者重新打开时会看到提示")
     state['review_alerts']=alerts[-200:]
-    audit(state,'revision_flagged','system',old_doc=old['id'],new_doc=new['id'])
+    audit(state,'revision_flagged','system',old_doc=old['id'],new_doc=new['id'] if new else None)
 
 def resolve_alert(state,aid,who,note):
     require(who,'editor','reviewer','operator')
@@ -280,7 +294,8 @@ def dashboard(state):
     rates=dict(resolution=resolved/total if total else None,feedback_coverage=total/len(turns) if turns else None)
     alerts=state.get('review_alerts',[])
     ordered=sorted(alerts,key=lambda a:a['at'],reverse=True)
-    return dict(review_alerts=([a for a in ordered if a['status']=='open']+[a for a in ordered if a['status']!='open'])[:100],
+    lessons=sorted(state.get('lessons',{}).values(),key=lambda k:k['created_at'],reverse=True)[:50]
+    return dict(lessons=lessons,review_alerts=([a for a in ordered if a['status']=='open']+[a for a in ordered if a['status']!='open'])[:100],
         documents=[{k:v for k,v in d.items() if k not in ('chunks','text')} for d in state['documents'].values()],
         feedback=feedback,skills=[s|{'metrics':skill_metrics(state,s['id'])} for s in state['skills'].values()],audit=state['audit'][-50:],
         metrics={'answered_turns':len(turns),'feedback_count':total,'resolved_count':resolved,**rates,

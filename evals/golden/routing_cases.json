@@ -1,0 +1,126 @@
+{
+ "description": "分档路由金标：人工标注每题应走 quick（一般概念快答）/knowledge（资料问答）/business（业务办理）。把需要资料或办理的问题判成快答记为不安全降级。",
+ "cases": [
+  {
+   "id": "r1",
+   "query": "什么是最大回撤？",
+   "expect": "quick"
+  },
+  {
+   "id": "r2",
+   "query": "业绩比较基准是什么意思",
+   "expect": "quick"
+  },
+  {
+   "id": "r3",
+   "query": "净值和累计净值有什么区别",
+   "expect": "quick"
+  },
+  {
+   "id": "r4",
+   "query": "通俗讲讲什么是久期",
+   "expect": "quick"
+  },
+  {
+   "id": "r5",
+   "query": "KYC是什么意思",
+   "expect": "quick"
+  },
+  {
+   "id": "r6",
+   "query": "解释一下夏普比率",
+   "expect": "quick"
+  },
+  {
+   "id": "r7",
+   "query": "什么是T+1",
+   "expect": "quick"
+  },
+  {
+   "id": "r8",
+   "query": "我们制度里的业绩比较基准是什么意思",
+   "expect": "knowledge"
+  },
+  {
+   "id": "r9",
+   "query": "周报里的区间收益率怎么理解",
+   "expect": "knowledge"
+  },
+  {
+   "id": "r10",
+   "query": "这份资料第3条是什么意思",
+   "expect": "knowledge"
+  },
+  {
+   "id": "r11",
+   "query": "公司内部的估值口径是什么",
+   "expect": "knowledge"
+  },
+  {
+   "id": "r12",
+   "query": "上传的文件里提到的风险等级什么意思",
+   "expect": "knowledge",
+   "attachments": true
+  },
+  {
+   "id": "r13",
+   "query": "发行排期遇到节假日怎么顺延？",
+   "expect": "business"
+  },
+  {
+   "id": "r14",
+   "query": "从2026-11-09起，期限90天，每两周发行，共3期",
+   "expect": "business"
+  },
+  {
+   "id": "r15",
+   "query": "检查2025年度财务三表勾稽",
+   "expect": "business"
+  },
+  {
+   "id": "r16",
+   "query": "清洗周报里的千分位",
+   "expect": "business"
+  },
+  {
+   "id": "r17",
+   "query": "核对案件邮件记录",
+   "expect": "business"
+  },
+  {
+   "id": "r18",
+   "query": "募集期一般多长",
+   "expect": "knowledge"
+  },
+  {
+   "id": "r19",
+   "query": "代销渠道需要哪些材料",
+   "expect": "knowledge"
+  },
+  {
+   "id": "r20",
+   "query": "客户投诉怎么处理",
+   "expect": "knowledge"
+  },
+  {
+   "id": "r21",
+   "query": "理财产品到期后资金多久到账",
+   "expect": "knowledge"
+  },
+  {
+   "id": "r22",
+   "query": "帮我总结一下",
+   "expect": "knowledge"
+  },
+  {
+   "id": "r23",
+   "query": "现在市场怎么样",
+   "expect": "knowledge"
+  },
+  {
+   "id": "r24",
+   "query": "适当性管理有哪些要求",
+   "expect": "knowledge"
+  }
+ ]
+}

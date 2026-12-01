@@ -1,0 +1,182 @@
+{
+ "description": "数字核对金标：期望由人工判断“该数字能否在资料中找到”。n9 是模型自行推算的年化，规则应标为找不到。 n13–n15 检验证据分级：只在未审核资料或示例中出现的数字标为“须回到审核资料核对”。",
+ "cases": [
+  {
+   "id": "n1",
+   "answer": "根据[S1]，区间收益率约0.64%，规模1032.5万元。",
+   "evidence": [
+    "区间收益率 0.006409 规模万元 1032.50"
+   ],
+   "expect_status": "all_found",
+   "expect_unverified": [],
+   "expect_weak": []
+  },
+  {
+   "id": "n2",
+   "answer": "成立日为2026-09-28。",
+   "evidence": [
+    "成立日 2026年9月28日"
+   ],
+   "expect_status": "all_found",
+   "expect_unverified": [],
+   "expect_weak": []
+  },
+  {
+   "id": "n3",
+   "answer": "基准上下限相差0.5个百分点。",
+   "evidence": [
+    "业绩比较基准2.35%至2.85%"
+   ],
+   "expect_status": "all_found",
+   "expect_unverified": [],
+   "expect_weak": []
+  },
+  {
+   "id": "n4",
+   "answer": "规模约1.2亿元。",
+   "evidence": [
+    "规模 12000 万元"
+   ],
+   "expect_status": "all_found",
+   "expect_unverified": [],
+   "expect_weak": []
+  },
+  {
+   "id": "n5",
+   "answer": "收益率3.2%。",
+   "evidence": [
+    "收益率 2.3%"
+   ],
+   "expect_status": "some_not_found",
+   "expect_unverified": [
+    "3.2%"
+   ],
+   "expect_weak": []
+  },
+  {
+   "id": "n6",
+   "answer": "到期日2026-12-31。",
+   "evidence": [
+    "到期日 2026-12-30"
+   ],
+   "expect_status": "some_not_found",
+   "expect_unverified": [
+    "2026-12-31"
+   ],
+   "expect_weak": []
+  },
+  {
+   "id": "n7",
+   "answer": "共有 3 项要求，见第2条。",
+   "evidence": [
+    "无关"
+   ],
+   "expect_status": "no_figures",
+   "expect_unverified": [],
+   "expect_weak": []
+  },
+  {
+   "id": "n8",
+   "answer": "收益率为1.25%，比上周高0.25个百分点。",
+   "evidence": [
+    "本周 1.25% 上周 1.00%"
+   ],
+   "expect_status": "all_found",
+   "expect_unverified": [],
+   "expect_weak": []
+  },
+  {
+   "id": "n9",
+   "answer": "年化约5.1%。",
+   "evidence": [
+    "期间收益 1.25%，期限 90 天"
+   ],
+   "expect_status": "some_not_found",
+   "expect_unverified": [
+    "5.1%"
+   ],
+   "expect_weak": []
+  },
+  {
+   "id": "n10",
+   "answer": "2025年完成目标。",
+   "evidence": [
+    "无"
+   ],
+   "expect_status": "no_figures",
+   "expect_unverified": [],
+   "expect_weak": []
+  },
+  {
+   "id": "n11",
+   "answer": "差额为1,234.56元。",
+   "evidence": [
+    "差额 1234.56 元"
+   ],
+   "expect_status": "all_found",
+   "expect_unverified": [],
+   "expect_weak": []
+  },
+  {
+   "id": "n12",
+   "answer": "利差为25bp。",
+   "evidence": [
+    "利率 2.50% 与 2.25%"
+   ],
+   "expect_status": "all_found",
+   "expect_unverified": [],
+   "expect_weak": []
+  },
+  {
+   "id": "n13",
+   "answer": "规模为1032.5万元。",
+   "evidence": [
+    {
+     "text": "规模万元 1032.50",
+     "level": "B"
+    }
+   ],
+   "expect_status": "only_weak_sources",
+   "expect_unverified": [],
+   "expect_weak": [
+    "1032.5万元"
+   ]
+  },
+  {
+   "id": "n14",
+   "answer": "规模为1032.5万元，收益率1.2%。",
+   "evidence": [
+    {
+     "text": "规模万元 1032.50",
+     "level": "A"
+    },
+    {
+     "text": "收益率 1.2%",
+     "level": "example"
+    }
+   ],
+   "expect_status": "only_weak_sources",
+   "expect_unverified": [],
+   "expect_weak": [
+    "1.2%"
+   ]
+  },
+  {
+   "id": "n15",
+   "answer": "期限90天，收益率2.1%。",
+   "evidence": [
+    {
+     "text": "期限 90 天",
+     "level": "input"
+    },
+    {
+     "text": "收益率 2.10%",
+     "level": "A"
+    }
+   ],
+   "expect_status": "all_found",
+   "expect_unverified": [],
+   "expect_weak": []
+  }
+ ]
+}

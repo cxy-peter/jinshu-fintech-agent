@@ -55,6 +55,21 @@ try:
         expect(detail.locator('.result-view')).to_contain_text('需要处理 · 1 项')
         checks.append('weekly_example_before_after_highlighted')
 
+        bad = Path(data.name) / 'weekly_raw.csv'
+        bad.write_text('登记编码,名称,规模万元,区间收益率,数据日期\n000001,甲,1,1%,2026-08-30\n000001,甲,1,1%,2026-08-30\n000002,乙,12,34,abc,2026-08-30\n', encoding='utf-8')
+        detail.locator('.upload-check input[type=file]').first.set_input_files(str(bad))
+        report = detail.locator('.import-report').first
+        expect(report).to_contain_text('拒绝 2 行')
+        expect(report).to_contain_text('列数多于表头')
+        expect(report).to_contain_text('主键重复')
+        checks.append('uploaded_csv_gets_row_level_import_report')
+
+        page.locator('#template-picker button', has_text='同口径产品对标').click()
+        detail.get_by_role('button', name='运行 SQL 复算').click()
+        expect(detail).to_contain_text('✓ 与 Python 结果一致')
+        expect(detail.locator('details', has_text='查看 SQL')).to_have_count(1)
+        checks.append('sql_recompute_matches_python')
+
         page.locator('#template-picker button', has_text='财务三表勾稽').click()
         expect(detail.locator('h2')).to_have_text('财务三表勾稽')
         detail.get_by_role('button', name='运行示例并展示结果').click()
@@ -85,5 +100,5 @@ try:
 finally:
     server.terminate()
 print(json.dumps({'passed': len(checks), 'checks': checks, 'page_errors': errors}, ensure_ascii=False))
-if errors or len(checks) != 7:
+if errors or len(checks) != 9:
     sys.exit(1)

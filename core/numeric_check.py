@@ -98,19 +98,65 @@ class _Pool:
         return near(self.raw)
 
 
-def check(answer: str, evidence: list[str]) -> dict:
-    """Return {'status', 'checked', 'unverified'} for figures and dates in answer."""
+LEVELS = {
+    'A': '已审核资料或程序计算结果',
+    'input': '用户问题或本次对话中已展示的内容',
+    'B': '研究参考、本人上传或个人资料（未经审核）',
+    'example': '合成示例数据',
+}
+STRONG = ('A', 'input')
+
+
+def _split(evidence) -> dict[str, list[str]]:
+    """Accept plain strings (treated as level A) or {'text', 'level'} items."""
+    out: dict[str, list[str]] = {k: [] for k in LEVELS}
+    for item in evidence or []:
+        if isinstance(item, str):
+            out['A'].append(item)
+        elif isinstance(item, dict):
+            out[item.get('level') if item.get('level') in LEVELS else 'B'].append(str(item.get('text', '')))
+    return out
+
+
+def check(answer: str, evidence) -> dict:
+    """Return status, checked count, figures not found, and figures only backed by weak sources.
+
+    Evidence grading follows the stock-research V2 rule: a figure that appears
+    only in unreviewed material or examples is not wrong, but must be traced
+    back to reviewed material before it is relied on.
+    """
     answer = answer or ''
-    pool = _Pool(evidence)
+    split = _split(evidence)
+    strong = _Pool(split['A'] + split['input'])
+    weak = {level: _Pool(split[level]) for level in ('B', 'example')}
     answer_dates, rest = _dates(answer)
-    unverified = [d for d in sorted(answer_dates) if d not in pool.dates]
+    unverified: list[str] = []
+    weak_only: list[dict] = []
+
+    def place(label: str, found_strong: bool, found_weak: dict) -> None:
+        if found_strong:
+            return
+        levels = [k for k, v in found_weak.items() if v]
+        if levels:
+            if all(w['figure'] != label for w in weak_only):
+                weak_only.append({'figure': label, 'levels': levels})
+        elif label not in unverified:
+            unverified.append(label)
+
+    for d in sorted(answer_dates):
+        place(d, d in strong.dates, {k: d in p.dates for k, p in weak.items()})
     figures = _figures(rest)
     for raw, value, unit in figures:
-        if not pool.has(value, unit, _half_unit(raw)):
-            label = raw + unit
-            if label not in unverified:
-                unverified.append(label)
+        tol = _half_unit(raw)
+        place(raw + unit, strong.has(value, unit, tol), {k: p.has(value, unit, tol) for k, p in weak.items()})
     checked = len(answer_dates) + len(figures)
-    status = 'no_figures' if not checked else 'all_found' if not unverified else 'some_not_found'
-    return {'status': status, 'checked': checked, 'unverified': unverified[:12],
-            'method': 'rule_findability_v1', 'model_called': False}
+    if not checked:
+        status = 'no_figures'
+    elif unverified:
+        status = 'some_not_found'
+    elif weak_only:
+        status = 'only_weak_sources'
+    else:
+        status = 'all_found'
+    return {'status': status, 'checked': checked, 'unverified': unverified[:12], 'weak_only': weak_only[:12],
+            'levels': LEVELS, 'method': 'rule_findability_v2_graded', 'model_called': False}

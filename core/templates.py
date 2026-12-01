@@ -69,6 +69,10 @@ _STEPS = {
 }
 
 
+def load_csv(name: str) -> list[dict]:
+    return _csv(name)
+
+
 def _csv(name: str) -> list[dict]:
     with (DATA / name).open(encoding='utf-8-sig', newline='') as f:
         return list(csv.DictReader(f))
