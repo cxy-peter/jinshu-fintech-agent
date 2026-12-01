@@ -54,6 +54,10 @@ class Message(Input):
 class Document(Input):
     title: str = Field(min_length=1, max_length=120)
     text: str = Field(min_length=1, max_length=12000)
+class DataFile(Input):
+    # Business data files can be larger than chat attachments; still bounded per request.
+    title: str = Field(min_length=1, max_length=120)
+    text: str = Field(min_length=1, max_length=300_000)
 class PersonalPassage(Input):
     title: str = Field(min_length=1, max_length=120)
     text: str = Field(min_length=1, max_length=1200)
@@ -98,7 +102,14 @@ class BusinessAction(Input):
     tool: str = Field(min_length=1, max_length=40)
     values: dict = Field(default_factory=dict)
     data_mode: Literal['cn_calendar', 'documents', 'synthetic']
-    documents: list[Document] = Field(default_factory=list, max_length=3)
+    documents: list[DataFile] = Field(default_factory=list, max_length=3)
+class SqlBenchmark(Input):
+    values: dict = Field(default_factory=dict)
+    data_mode: Literal['synthetic', 'documents'] = 'synthetic'
+    documents: list[DataFile] = Field(default_factory=list, max_length=3)
+class ImportCheck(Input):
+    tool: str = Field(min_length=1, max_length=40)
+    documents: list[DataFile] = Field(min_length=1, max_length=3)
 class ExportInput(Input):
     result: dict
     reviewed: StrictBool = False
@@ -266,10 +277,11 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
 
     @app.post('/api/retrieve')
     async def preview(d: Chat, request: Request, c=Depends(authorize)):
-        from .business_catalog import suggest
+        from .routing import suggestions as routed
         sources, _, diagnostics = await collect(d, request)
+        route, business = routed(d.query, attachments=bool(d.documents))
         return {'sources': sources, 'diagnostics': diagnostics, 'model_called': False,
-                'business_suggestions': suggest(d.query)}
+                'business_suggestions': business, 'route': route}
 
     @app.post('/api/chat')
     @app.post('/api/ask')
@@ -277,9 +289,17 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
         if not d.consent:
             raise HTTPException(403, '请先确认内容可以发送到 DeepSeek。')
         start = time.monotonic()
-        from .business_catalog import suggest
         from .guardrails import check as guard
-        business_suggestions = suggest(d.query)
+        from .routing import QUICK_MAX_TOKENS, suggestions as routed
+        attachments = bool(d.documents or d.personal_passages or d.use_private_library or d.use_local_folder)
+        route, business_suggestions = routed(d.query, attachments=attachments)
+        # The quick tier skips retrieval only when nothing would be lost: no saved
+        # workspace, no attachments, and the user did not ask for grounded answers.
+        quick = (route['tier'] == 'quick' and d.answer_mode != 'grounded'
+                 and not (d.use_library or d.persist or attachments))
+        if route['tier'] == 'quick' and not quick:
+            route = {**route, 'tier': 'knowledge', 'rule': route['rule'] + '+workspace_or_grounded',
+                     'reason': '概念问题，但本次开启了资料库、保存或依据资料回答，按资料问答处理。'}
         blocked = guard(d.query, [doc.text for doc in d.documents])
         if blocked:
             return {'answer': blocked['answer'], 'sources': [], 'warnings': ['本次由前置规则处理，未检索、未调用模型。'],
@@ -290,8 +310,12 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
                     'trace': [{'stage': 'guard', 'rule': blocked['rule'], 'model_called': False}],
                     'elapsed_ms': round((time.monotonic()-start)*1000), 'persistence': 'not_stored_server_side',
                     'business_suggestions': [] if blocked['rule'] == 'personal_data' else business_suggestions,
-                    'business_action_executed': False}
-        sources, governed, diagnostics = await collect(d, request)
+                    'business_action_executed': False, 'route': route}
+        if quick:
+            sources, governed = [], None
+            diagnostics = {'skipped': 'quick_route', 'hits': 0, 'elapsed_ms': 0, 'model_called': False}
+        else:
+            sources, governed, diagnostics = await collect(d, request)
         notify = getattr(request.state, 'retrieval_notify', None)
         if notify:
             await notify({'event': 'retrieval', 'sources': sources, 'diagnostics': diagnostics})
@@ -305,7 +329,7 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
                     'verification': {'status': 'no_evidence', 'cited_ids': []}, 'retrieval': diagnostics,
                     'trace_id': str(uuid.uuid4()), 'trace': [{'stage': 'retrieval', **diagnostics}],
                     'elapsed_ms': round((time.monotonic()-start)*1000), 'persistence': 'not_stored_server_side',
-                    'business_suggestions': business_suggestions,
+                    'business_suggestions': business_suggestions, 'route': route,
                     'business_action_executed': False}
         rerank_call = None
         if d.reranker == 'deepseek' and len(sources) > 1:
@@ -342,24 +366,37 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
                 question += '\n本次为依据资料回答模式：关键定义、金额、日期和业务规则必须由上述正文支持并给出引用。先用2至4句说明资料中的答案，再按问题需要解释对金融中后台工作的含义；要求详细时再展开。原文不足时明确不足。历史研究和学习笔记不代表当前机构制度。'
         else:
             question += '\n\n本次未检索到可引用的资料；只作一般解释，不要编造机构来源。'
+        lesson_cards = []
+        if governed:
+            from .lessons import prompt_block, recall
+            lesson_cards = recall(governed['state'], d.query, d.department)
+            question += prompt_block(lesson_cards)
         if governed and governed['instructions']:
             question += '\n输出偏好：'+' '.join(governed['instructions'])
         messages.append({'role': 'user', 'content': question})
-        answer, call = await invoke(request, c, messages)
+        answer, call = await invoke(request, c, messages, QUICK_MAX_TOKENS if quick else None)
         verification, valid = citation_check(answer, sources)
         if not valid:
             raise ModelFailure('MODEL_INVALID_CITATION', '模型的引用编号或页码与本次资料不一致，答案已拦截，请重试。')
         if d.answer_mode == 'grounded' and sources and verification['status'] == 'no_citations':
             raise ModelFailure('MODEL_MISSING_CITATION', '模型没有引用已检索原文，本次未当作有依据的回答展示。请先查看原文，或重试。')
         from .numeric_check import check as check_numbers
-        evidence = [f"{x.get('text', '')}\n{x.get('page_context') or ''}" for x in sources]
-        evidence += [d.query, *(m.content for m in d.history), *(doc.text for doc in d.documents)]
+        grade = {'reviewed_library': 'A', 'synthetic_example': 'example'}
+        evidence = [{'text': f"{x.get('text', '')}\n{x.get('page_context') or ''}", 'level': grade.get(x.get('origin'), 'B')}
+                    for x in sources]
+        evidence += [{'text': t, 'level': 'input'} for t in (d.query, *(m.content for m in d.history))]
+        evidence += [{'text': doc.text, 'level': 'B'} for doc in d.documents]
         verification = {**verification, 'numbers': check_numbers(answer, evidence)}
         notices = []
-        if verification['numbers']['status'] == 'some_not_found':
+        if verification['numbers']['unverified']:
             notices.append('以下数字或日期在本次资料、问题和对话中找不到，可能是模型推算或记错，请核对：'
                            + '、'.join(verification['numbers']['unverified']))
-        if not sources:
+        if verification['numbers']['weak_only']:
+            notices.append('以下数字只出现在未审核资料或示例中，正式使用前须回到已审核资料核对：'
+                           + '、'.join(w['figure'] for w in verification['numbers']['weak_only']))
+        if quick:
+            notices.append('快答：一般概念解释，未检索机构资料，不代表机构规定；需要机构口径时请开启资料库或换成具体问法。')
+        elif not sources:
             notices.append('未检索到机构依据：这是一般解释，不代表机构政策或实时业务状态。')
         elif verification['status'] == 'no_citations':
             notices.append('模型未引用本次资料；请人工核对，不标记为“有来源验证”。')
@@ -367,9 +404,10 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
             notices.append('引用中含项目合成示例，不是真实机构制度或正式监管规定。')
         result = {'answer': answer, 'sources': sources, 'warnings': notices, 'model_call': call,
                 'retrieval': diagnostics,
-                'business_suggestions': business_suggestions,
+                'business_suggestions': business_suggestions, 'route': route,
                 'verification': verification, 'trace_id': str(uuid.uuid4()),
-                'trace': [{'stage': 'input', 'status': 'ok'}, {'stage': 'keyword_retrieval', 'hits': len(sources)},
+                'trace': [{'stage': 'input', 'status': 'ok'}, {'stage': 'route', **route},
+                          {'stage': 'keyword_retrieval', 'hits': len(sources), 'skipped': quick},
                           {'stage': 'model', **call}, {'stage': 'citation_check', **verification},
                           {'stage': 'number_check', **verification['numbers']}],
                 'elapsed_ms': round((time.monotonic()-start)*1000),
@@ -382,11 +420,14 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
             from .reference_library import verify as verify_references
             await verify_references(workspace,sources,request)
             result['graph']=governed['graph']
+            result['lessons_used']=[{'id':k['id'],'version':k['version'],'tags':k['tags']} for k in lesson_cards]
             result['trace']=[{'stage':'intent','workflow':d.workflow,'department':d.department,'method':'explicit_workspace_scope'},
+                {'stage':'route',**route},
                 {'stage':'rewrite','query':governed['query'],'method':governed['rewrite_mode']},
                 {'stage':'working_memory','backend':governed['working_mode']},
                 {'stage':'retrieval','mode':governed['retrieval_mode'],'hits':len(sources)},
                 {'stage':'rerank','mode':d.reranker,'call':rerank_call},
+                {'stage':'lessons','used':[{'id':k['id'],'version':k['version'],'tags':k['tags']} for k in lesson_cards]},
                 {'stage':'answer',**call},{'stage':'verify',**verification},{'stage':'number_check',**verification['numbers']},
                 {'stage':'policy','skill_id':governed['skill']['id'] if governed['skill'] else None,'group':governed['group']}]
             if d.persist:
@@ -432,6 +473,63 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
         from .business_catalog import catalog as business_catalog
         return {'capabilities': business_catalog(), 'source_repository': 'cxy-peter/jinshu-fintech-agent',
                 'automatic_execution': False}
+
+    @app.get('/api/sql/schema')
+    async def sql_schema(c=Depends(authorize)):
+        from . import sqlstore
+        return {'schema': sqlstore.schema(), 'benchmark_sql': sqlstore.benchmark_sql(),
+                'engine': 'SQLite 内存库（线上）；DDL 按 MySQL 8 可接受的子集编写'}
+
+    @app.post('/api/sql/benchmark')
+    async def sql_benchmark(d: SqlBenchmark, request: Request, c=Depends(authorize)):
+        if not auth_budget.consume('tool:' + identity(request), model=False, per_minute=30):
+            raise HTTPException(429, '工具请求过于频繁。')
+        from . import business_actions, sqlstore
+        try:
+            values = business_actions.normalize_values('wealth_benchmark', d.values)
+            if d.data_mode == 'synthetic':
+                from .templates import load_csv
+                sources, label = {n: load_csv(n) for n in ('products.csv', 'nav.csv')}, '项目合成示例数据'
+            else:
+                sources, _, label = business_actions.resolve_sources('wealth_benchmark', 'documents',
+                                                                     [doc.model_dump() for doc in d.documents])
+            result = await asyncio.to_thread(sqlstore.benchmark, values, sources)
+        except business_actions.Blocked as exc:
+            return JSONResponse({'error': {'code': 'PRECONDITION_MISSING', 'message': str(exc)[:220], 'missing': exc.missing[:10]}}, 422)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)[:220]) from None
+        return result | {'data_source': label, 'model_called': False}
+
+    @app.post('/api/import/check')
+    async def import_check(d: ImportCheck, request: Request, c=Depends(authorize)):
+        from . import business_actions, sqlstore
+        from jinshu.tools import FILES
+        files = {**FILES, 'material_fill': FILES['issuance']}.get(d.tool)
+        if not files:
+            raise HTTPException(422, '工具未登记。')
+        by_name = {doc.title.strip().lower(): doc for doc in d.documents}
+        reports, absent = [], []
+        for name in files:
+            doc = by_name.get(name.lower())
+            if not doc:
+                absent.append(name)
+                continue
+            if name.endswith('.json'):
+                try:
+                    business_actions._parse_table(name, doc.text)
+                    reports.append({'file': name, 'supported': False, 'note': 'JSON 可以解析；日历规则在运行排期时逐项检查。'})
+                except business_actions.Blocked as exc:
+                    reports.append({'file': name, 'supported': False, 'error': str(exc)})
+                continue
+            rows = sqlstore.parse_csv(doc.text)
+            if not rows:
+                reports.append({'file': name, 'supported': False, 'error': f'{name} 没有数据行。'})
+                continue
+            report = sqlstore.check_rows(name, rows)
+            report.pop('_accepted', None)
+            reports.append(report)
+        return {'tool': d.tool, 'reports': reports, 'absent_files': absent, 'model_called': False,
+                'note': '只检查格式、必填、类型与主键重复；不保存数据。'}
 
     @app.get('/api/templates')
     async def templates(c=Depends(authorize)):

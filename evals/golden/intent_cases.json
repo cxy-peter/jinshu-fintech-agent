@@ -1,0 +1,167 @@
+{
+ "description": "开发集：随规则一起编写，可用于调规则。",
+ "cases": [
+  {
+   "id": "dev-1",
+   "query": "从2026-11-09起，期限90天，每两周发行，共3期，生成排期",
+   "expect_tool": "issuance",
+   "expect_values": {
+    "start": "2026-11-09",
+    "term_days": 90,
+    "frequency_days": 14,
+    "count": 3
+   }
+  },
+  {
+   "id": "dev-2",
+   "query": "为产品名称“模拟稳健一号”生成发行材料，从2026-11-09起，期限90天，每周发行3期",
+   "expect_tool": "material_fill",
+   "expect_values": {
+    "product_name": "模拟稳健一号",
+    "start": "2026-11-09",
+    "term_days": 90,
+    "frequency_days": 7,
+    "count": 3
+   }
+  },
+  {
+   "id": "dev-3",
+   "query": "对标产品编码SIM0001，从2026-06-01到2026-08-30的净值表现",
+   "expect_tool": "wealth_benchmark",
+   "expect_values": {
+    "product": "SIM0001",
+    "start": "2026-06-01",
+    "end": "2026-08-30"
+   }
+  },
+  {
+   "id": "dev-4",
+   "query": "清洗周报里的千分位、百分数，保留登记编码前导零",
+   "expect_tool": "weekly_report",
+   "expect_values": {}
+  },
+  {
+   "id": "dev-5",
+   "query": "核对开户流程第2阶段能够使用哪些已采集字段",
+   "expect_tool": "onboarding",
+   "expect_values": {
+    "decision_stage": 2
+   }
+  },
+  {
+   "id": "dev-6",
+   "query": "核对案件是否有邮件回复记录，找出歧义匹配",
+   "expect_tool": "kep",
+   "expect_values": {}
+  },
+  {
+   "id": "dev-7",
+   "query": "核验策略候选：feature=successful_deposit_count_7d，event=FiatDeposit，threshold=5",
+   "expect_tool": "strategy",
+   "expect_values": {
+    "feature": "successful_deposit_count_7d",
+    "event": "FiatDeposit",
+    "threshold": 5
+   }
+  },
+  {
+   "id": "dev-8",
+   "query": "检查2025年度财务三表勾稽",
+   "expect_tool": "statements",
+   "expect_values": {
+    "year": 2025
+   }
+  },
+  {
+   "id": "dev-9",
+   "query": "2026年10月12日开始，存续期180天，双周发行，排两期",
+   "expect_tool": "issuance",
+   "expect_values": {
+    "start": "2026-10-12",
+    "term_days": 180,
+    "frequency_days": 14,
+    "count": 2
+   }
+  },
+  {
+   "id": "dev-10",
+   "query": "帮我做个发行计划，每周一期，共五期",
+   "expect_tool": "issuance",
+   "expect_values": {
+    "frequency_days": 7
+   }
+  },
+  {
+   "id": "dev-11",
+   "query": "周报数据清洗一下",
+   "expect_tool": "weekly_report",
+   "expect_values": {}
+  },
+  {
+   "id": "dev-12",
+   "query": "检查2024年财报核对，资产负债平衡吗",
+   "expect_tool": "statements",
+   "expect_values": {
+    "year": 2024
+   }
+  },
+  {
+   "id": "dev-13",
+   "query": "SIM0003做同业对标，2026-06-01至2026-08-30",
+   "expect_tool": "wealth_benchmark",
+   "expect_values": {
+    "start": "2026-06-01",
+    "end": "2026-08-30"
+   }
+  },
+  {
+   "id": "dev-14",
+   "query": "KEP 漏回复排查",
+   "expect_tool": "kep",
+   "expect_values": {}
+  },
+  {
+   "id": "dev-15",
+   "query": "开户第三阶段可以用哪些字段",
+   "expect_tool": "onboarding",
+   "expect_values": {
+    "decision_stage": 3
+   }
+  },
+  {
+   "id": "dev-16",
+   "query": "每 14 天发行一次，期限 60 天，2026-11-02 开始，共 4 期",
+   "expect_tool": "issuance",
+   "expect_values": {
+    "start": "2026-11-02",
+    "term_days": 60,
+    "frequency_days": 14,
+    "count": 4
+   }
+  },
+  {
+   "id": "dev-17",
+   "query": "什么是市盈率？",
+   "expect_tool": null,
+   "expect_values": {}
+  },
+  {
+   "id": "dev-18",
+   "query": "今天天气怎么样",
+   "expect_tool": null,
+   "expect_values": {}
+  },
+  {
+   "id": "dev-19",
+   "query": "理财产品的业绩比较基准是什么意思？",
+   "expect_tool": null,
+   "expect_values": {}
+  },
+  {
+   "id": "dev-20",
+   "query": "帮我总结一下这份资料",
+   "expect_tool": null,
+   "expect_values": {}
+  }
+ ]
+}

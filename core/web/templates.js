@@ -46,7 +46,40 @@
       else box.append(text('p',line));}
     return box;
   }
-  function filePanel(f){
+  function importReport(data){
+    const box=text('div','','import-report');
+    for(const r of data.reports){
+      if(r.error){box.append(text('p',`${r.file}：${r.error}`,'warning'));continue;}
+      if(!r.supported){box.append(text('p',`${r.file}：${r.note||'已读取表头'}`,'muted'));continue;}
+      box.append(text('p',`${r.file} → 表 ${r.table}：共 ${r.rows_total} 行，可导入 ${r.rows_ok} 行，拒绝 ${r.rows_rejected} 行${r.missing_columns?.length?'；缺少列：'+r.missing_columns.join('、'):''}`,r.rows_rejected?'warning':'muted'));
+      if(r.rejections?.length)box.append(table(r.rejections,['源行','字段','原因']));
+    }
+    if(data.absent_files?.length)box.append(text('p','未上传：'+data.absent_files.join('、'),'muted'));
+    box.append(text('p',data.note,'muted'));return box;
+  }
+  function uploadCheck(t,f){
+    const wrap=text('div','','upload-check'),out=text('div','');
+    const label=text('label','上传你的文件检查格式（不保存）');const input=document.createElement('input');input.type='file';input.accept=f.kind==='csv'?'.csv,text/csv':'.json,application/json';
+    input.onchange=async()=>{const file=input.files[0];if(!file)return;out.replaceChildren(text('p','检查中…','muted'));
+      try{const body=await file.text();const data=await api('/api/import/check',{method:'POST',body:JSON.stringify({tool:t.tool,documents:[{title:f.name,text:body}]})});out.replaceChildren(importReport(data));}
+      catch(e){out.replaceChildren(text('p',e.message,'warning'));}finally{input.value='';}};
+    label.append(input);wrap.append(label,out);return wrap;
+  }
+  async function runSql(out,button){
+    button.disabled=true;out.replaceChildren(text('p','正在用 SQL 复算…','muted'));
+    try{
+      const example=await api('/api/tools/wealth_benchmark/example');
+      const d=await api('/api/sql/benchmark',{method:'POST',body:JSON.stringify({values:example.values,data_mode:'synthetic'})});
+      out.replaceChildren(text('p',`${d.status==='consistent'?'✓ 与 Python 结果一致':'✗ 需要复核'} · 最大差 ${Number(d.max_diff).toExponential(1)}（容差 ${d.tolerance}）· ${d.engine} · 未调用模型`,d.status==='consistent'?'gate-pass':'warning'));
+      out.append(text('h4','SQL 结果'),table(d.rows,Object.keys(d.rows[0]||{})));
+      if(d.issues?.length)out.append(text('h4','问题'),table(d.issues,['产品编码','原因']));
+      out.append(text('h4','逐项对照'),table(d.comparison,['产品编码','字段','SQL','Python','差']));
+      const code=document.createElement('details');code.append(text('summary','查看 SQL（窗口函数）'),text('pre',d.sql,'code'));out.append(code);
+      const imp=document.createElement('details');imp.append(text('summary','导入报告'),importReport({reports:d.imports,absent_files:[],note:'示例数据逐行校验后载入内存库。'}));out.append(imp);
+    }catch(e){out.replaceChildren(text('p',e.message,'warning'));}
+    finally{button.disabled=false;}
+  }
+  function filePanel(f,t){
     const card=text('div','','card file-template');card.append(text('h4',`${f.name} · 示例共 ${f.row_count} ${f.kind==='csv'?'行':'个节假日'}`));
     const fields=Object.entries(f.fields||{});
     if(fields.length)card.append(table(fields.map(([k,v])=>({'字段':k,'填写要求':v})),['字段','填写要求']));
@@ -55,7 +88,7 @@
     const actions=text('div','','document-actions');
     const b=text('button',f.kind==='csv'?'下载 CSV 模板':'下载日历 JSON 模板');b.type='button';
     b.onclick=()=>download(f.template,f.kind==='csv'?f.name.replace('.csv','_模板.csv'):'calendar_模板.json',f.kind==='csv'?'text/csv':'application/json');
-    actions.append(b);card.append(actions);return card;
+    actions.append(b);card.append(actions,uploadCheck(t,f));return card;
   }
   async function runExample(t,out,button){
     button.disabled=true;out.replaceChildren(text('p','正在用示例数据计算（不调用模型）…','muted'));
@@ -78,13 +111,19 @@
     root.append(text('h2',t.name),text('p',t.scenario));
     const flow=text('ol','','flow-steps');for(const s of t.steps)flow.append(text('li',s));root.append(flow);
     const grid=text('div','','template-grid');
-    const left=text('div','');left.append(text('h3','输入模板'));for(const f of t.files)left.append(filePanel(f));
+    const left=text('div','');left.append(text('h3','输入模板'));for(const f of t.files)left.append(filePanel(f,t));
     const right=text('div','');right.append(text('h3','依据的规则（合成制度文本）'));const ruleCard=text('div','','card');ruleCard.append(rule(t.rule));right.append(ruleCard);
     const bound=text('div','','card');bound.append(text('h4','边界'));for(const x of t.boundaries)bound.append(text('p',x,'muted'));right.append(bound);
     grid.append(left,right);root.append(grid);
     const runCard=text('div','','card');runCard.append(text('h3','用示例复现'));
     const out=text('div','','template-result');const run=text('button','运行示例并展示结果','primary');run.type='button';run.onclick=()=>runExample(t,out,run);
     runCard.append(run,out);root.append(runCard);
+    if(t.tool==='wealth_benchmark'){
+      const sqlCard=text('div','','card');sqlCard.append(text('h3','用 SQL 复算并与 Python 对照'),
+        text('p','把产品表和净值表按 sql/schema.sql 建成关系表（主键、外键、索引），用窗口函数算区间收益率和最大回撤，再与 Python 工具逐项比较。','muted'));
+      const sqlOut=text('div','','template-result');const b=text('button','运行 SQL 复算','primary');b.type='button';b.onclick=()=>runSql(sqlOut,b);
+      sqlCard.append(b,sqlOut);root.append(sqlCard);
+    }
   }
   async function load(){
     if(templates.length)return;

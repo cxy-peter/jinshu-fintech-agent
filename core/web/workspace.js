@@ -66,6 +66,11 @@
         const label=el('label'),allow=el('input');allow.type='checkbox';label.append(allow,document.createTextNode('允许本演示资料对所有访客可见并发送 DeepSeek'));
         c.append(reason,label,button('确认发布',async()=>{await request(`/api/library/${d.id}/review`,{decision:'approve',reason:reason.value,external_allowed:allow.checked});await libraryLoad();notice('资料已发布，新问题会检索当前版本。');}),button('退回',async()=>{await request(`/api/library/${d.id}/review`,{decision:'reject',reason:reason.value,external_allowed:false});await libraryLoad();}));
       }
+      if(d.status==='active'&&workspace?.actor?.role==='reviewer'){
+        const why=el('input');why.placeholder='下线理由（必填，如：测试资料 / 已过期 / 内容有误）';why.maxLength=500;
+        c.append(why,button('下线',async()=>{if(!why.value.trim()){notice('请写明下线理由。');why.focus();return;}await request(`/api/library/${d.id}/withdraw`,{reason:why.value});await libraryLoad();notice('资料已下线，不再被检索；引用过它的反馈和回答已列入改版提醒。');}));
+      }
+      if(d.status==='withdrawn')c.append(el('p',`已下线：${d.withdraw_reason||''}（${d.withdrawn_by||''}）`,'warning'));
       by('library-list').append(c);
     }
   }
@@ -94,10 +99,25 @@
     const box=by('revision-alerts');box.replaceChildren(el('h2',`资料改版提醒 · 待复核 ${rows.filter(a=>a.status==='open').length}`));
     if(!rows.length){box.append(el('p','暂无。已审核资料发布新版本时，引用旧版本的反馈样本、策略和已保存回答会在这里列出。','muted'));return;}
     for(const a of rows.slice(0,30)){
-      const c=card(`${a.title||'资料'} · v${a.old_version} → v${a.new_version}`);c.dataset.alert=a.id;
+      const c=card(`${a.title||'资料'} · v${a.old_version} → ${a.withdrawn?'已下线':'v'+a.new_version}`);c.dataset.alert=a.id;
       c.append(el('p',a.summary),el('p',`${{feedback:'反馈样本',skill:'策略候选',conversations:'已保存回答'}[a.kind]||a.kind} · ${a.status==='open'?'待复核':'已复核：'+(a.note||'')+'（'+(a.reviewer||'')+'）'}`,'muted'));
       if(a.status==='open'){const note=el('input');note.placeholder='复核结论，如：已改标到新版本 / 结论不受影响';note.maxLength=300;note.dataset.alertNote=a.id;
         c.append(note,button('标记已复核',async()=>{if(!note.value.trim()){notice('请写明复核结论，再标记已复核。');note.focus();return;}await request('/api/review-alerts/'+a.id,{note:note.value});await opsLoad();}));}
+      box.append(c);
+    }
+  }
+  function renderLessons(rows){
+    const box=by('lesson-list');box.replaceChildren();
+    if(!rows.length){box.append(el('p','暂无。经验卡来自已授权分享的反馈，启用后在资料问答中按标签召回。','muted'));return;}
+    for(const k of rows){
+      const c=card(`经验卡 v${k.version} · ${k.tags.join('、')} · ${{draft:'草稿',active:'在用',retired:'已停用'}[k.status]||k.status}`);
+      c.append(el('p','做法：'+k.lesson),el('p',`必查：${k.must_check||'无'}；失效条件：${k.invalid_when||'无'}`,'muted'),
+        el('p',`理由：${k.reason||'未填写'} · 提交：${k.author}${k.reviewer?' · 审核：'+k.reviewer:''} · 上一版：${k.parent?k.parent.slice(0,8):'无'} · 指纹 ${k.sha256.slice(0,10)}`,'muted'),
+        renderGates({replay:{gates:k.gates}}));
+      if(workspace?.actor?.role==='reviewer'){
+        if(k.status==='draft')c.append(button('审核启用',async()=>{await request('/api/lessons/'+k.id,{action:'activate'});await opsLoad();notice('经验卡已启用。');}));
+        if(k.status==='active')c.append(button('停用',async()=>{await request('/api/lessons/'+k.id,{action:'retire'});await opsLoad();}));
+      }
       box.append(c);
     }
   }
@@ -112,6 +132,7 @@
     for(const [label,value] of [['已保存回答',ops.metrics.answered_turns],['已反馈问题',ops.metrics.feedback_count],['明确解决率',pct(ops.metrics.resolution)],['反馈覆盖率',pct(ops.metrics.feedback_coverage)]]){const c=card(label);c.append(el('strong',String(value),'metric-number'));by('ops-metrics').append(c);}
     by('ops-alerts').replaceChildren(...ops.alerts.map(a=>el('p',a.message,'warning danger')));
     renderRevisionAlerts(ops.review_alerts||[]);
+    renderLessons(ops.lessons||[]);
     by('feedback-list').replaceChildren();
     if(!ops.feedback.length)by('feedback-list').append(el('p','暂无已授权分享的反馈。请在保存的回答下提交。'));
     for(const f of ops.feedback.slice().reverse()){
@@ -155,11 +176,15 @@
     onTab(name){if(name==='library')libraryLoad().catch(report);if(name==='operations'||name==='replay')opsLoad().catch(report);if(name==='records'||name==='experience')recordsLoad().catch(report);if(name==='memory')renderMemory();}
   };
   by('ws-login').onclick=async()=>{try{await request('/api/workspace/login',{username:by('ws-user').value,password:by('ws-pass').value});by('ws-pass').value='';by('ws-auth-message').textContent='登录成功';await bootstrap();await libraryLoad();}catch(e){by('ws-auth-message').textContent=e.message;}};
-  by('ws-logout').onclick=async()=>{try{await request('/api/workspace/logout',{});await bootstrap();by('ws-auth-message').textContent='已退出';ops=null;for(const id of ['feedback-list','skill-list','ops-metrics','ops-alerts','revision-alerts'])by(id).replaceChildren();await libraryLoad();}catch(e){report(e);}};
+  by('ws-logout').onclick=async()=>{try{await request('/api/workspace/logout',{});await bootstrap();by('ws-auth-message').textContent='已退出';ops=null;for(const id of ['feedback-list','skill-list','ops-metrics','ops-alerts','revision-alerts','lesson-list'])by(id).replaceChildren();await libraryLoad();}catch(e){report(e);}};
   by('library-refresh').onclick=()=>libraryLoad().catch(report);by('ops-refresh').onclick=()=>opsLoad().catch(report);by('replay-refresh').onclick=()=>opsLoad().catch(report);
   by('library-form').onsubmit=async event=>{event.preventDefault();by('lib-submit').disabled=true;try{const data=await request('/api/library',{title:by('lib-title').value,text:by('lib-text').value,topic:by('lib-topic').value,department:by('lib-department').value,version:Number(by('lib-version').value),source_url:by('lib-url').value,effective:by('lib-effective').value,expires:by('lib-expires').value});notice(`已提交 ${data.chunk_count} 条款，索引：${data.embedding}。等待独立审核。`);await libraryLoad();}catch(e){report(e);}finally{by('lib-submit').disabled=false;}};
   by('lib-file').onchange=async()=>{const f=by('lib-file').files[0];if(!f)return;try{let content;if(/\.(pdf|docx)$/i.test(f.name)){if(f.size>65000)throw Error('原生文件解析限65KB，大文件请提取正文。');const bytes=new Uint8Array(await f.arrayBuffer());let binary='';for(const n of bytes)binary+=String.fromCharCode(n);const parsed=await request('/api/library/parse/file',{name:f.name,data:btoa(binary)});content=parsed.text;notice(parsed.notice);}else{if(f.size>80000)throw Error('文本过大，请拆分。');content=await f.text();}if(content.length>20000)throw Error('最多20000字，请拆分。');by('lib-title').value=f.name;by('lib-text').value=content;}catch(e){report(e);}finally{by('lib-file').value='';}};
   by('lib-example').onclick=()=>{by('lib-title').value='发行排期复核示例（合成）';by('lib-topic').value='synthetic-issuance';by('lib-department').value='dept_release';by('lib-text').value='# 发行排期复核示例\n以下为项目合成演示，不是真实机构制度。\n第一条 发行排期需要提供募集开始日、产品期限、周或双周发行频率与节假日日历。\n第二条 募集结束日或成立日遇到非交易日时，应依据已确认的产品条款与日历顺延；不能仅凭模型知识确认实际成立日。\n第三条 生成募集、成立和到期日期后，标记冲突与差异，由业务人员复核。输入有修改时原结果与导出确认立即失效。\n第四条 本工具只生成材料预览，不向真实系统报送。';};
+  by('lesson-form').onsubmit=async e=>{e.preventDefault();try{const ids=[...document.querySelectorAll('[data-feedback]:checked')].map(x=>x.dataset.feedback);
+    if(!ids.length){notice('请先在“问题复核”里勾选来源反馈。');return;}
+    await request('/api/lessons',{feedback_ids:ids,tags:by('lesson-tags').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean),lesson:by('lesson-text').value.trim(),must_check:by('lesson-check').value.trim(),invalid_when:by('lesson-invalid').value.trim(),reason:by('lesson-reason').value.trim()});
+    await opsLoad();notice('经验卡草稿已提交，等待另一账号审核。');}catch(e){report(e);}};
   by('skill-form').onsubmit=async e=>{e.preventDefault();try{const ids=[...document.querySelectorAll('[data-feedback]:checked')].map(x=>x.dataset.feedback);await request('/api/skills',{feedback_ids:ids,terms:by('skill-terms').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean),top_k:Number(by('skill-topk').value),template:by('skill-template').value,reason:by('skill-reason').value.trim()});await opsLoad();tab('replay');}catch(e){report(e);}};
   by('memory-form').onsubmit=async e=>{e.preventDefault();if(!current){notice('请先保存一个对话。');return;}try{current.preferences=await request('/api/conversations/'+current.id+'/preferences',{language:by('memory-language').value,format:by('memory-format').value,remember:by('memory-consent').checked});notice('偏好已更新。');}catch(e){report(e);}};
   window.workspaceReady=bootstrap().then(()=>{for(const [id,name] of Object.entries(workspace.department_options)){const o=el('option',name);o.value=id;by('lib-department').append(o);}}).catch(e=>{by('use-library').checked=false;by('persist-chat').checked=false;by('workspace-account').textContent='持久化暂不可用 · 临时问答仍可用';report(e);});

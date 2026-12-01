@@ -60,6 +60,7 @@ jobs:
           "$PY" tests/core/browser_chat_actions.py | tee evidence/core-v9/browser-chat-actions.txt
           "$PY" tests/core/browser_governance.py | tee evidence/core-v9/browser-governance.txt
           "$PY" tests/core/browser_templates.py | tee evidence/core-v9/browser-templates.txt
+          "$PY" -m core.evals | tee evidence/core-v9/evals.txt
       - name: Export exact source and evidence, never keys or fonts
         if: always()
         run: |

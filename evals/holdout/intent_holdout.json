@@ -1,0 +1,131 @@
+{
+ "description": "留出集：2026-11-30 在跑任何评测前写定；规则不得针对它修改，修改后须换新留出集。",
+ "cases": [
+  {
+   "id": "holdout-1",
+   "query": "下周一（2026-12-07）起每周发一期，一共4期，期限63天",
+   "expect_tool": "issuance",
+   "expect_values": {
+    "start": "2026-12-07",
+    "frequency_days": 7,
+    "count": 4,
+    "term_days": 63
+   }
+  },
+  {
+   "id": "holdout-2",
+   "query": "把模拟稳健二号的产品发行书生成出来，2026-12-01起，期限30天，双周，3批",
+   "expect_tool": "material_fill",
+   "expect_values": {
+    "product_name": "模拟稳健二号",
+    "start": "2026-12-01",
+    "term_days": 30,
+    "frequency_days": 14,
+    "count": 3
+   }
+  },
+  {
+   "id": "holdout-3",
+   "query": "比较一下SIM0002和同类产品2026-06-01到2026-08-30的收益对标",
+   "expect_tool": "wealth_benchmark",
+   "expect_values": {
+    "product": "SIM0002",
+    "start": "2026-06-01",
+    "end": "2026-08-30"
+   }
+  },
+  {
+   "id": "holdout-4",
+   "query": "这份月报帮忙质检一下，主要是千分位和缺失值",
+   "expect_tool": "weekly_report",
+   "expect_values": {}
+  },
+  {
+   "id": "holdout-5",
+   "query": "第4节点开户能拿到哪些信息",
+   "expect_tool": "onboarding",
+   "expect_values": {
+    "decision_stage": 4
+   }
+  },
+  {
+   "id": "holdout-6",
+   "query": "这些案件邮件核对下有没有重复匹配的",
+   "expect_tool": "kep",
+   "expect_values": {}
+  },
+  {
+   "id": "holdout-7",
+   "query": "风控策略阈值改成10 feature=successful_deposit_count_7d event=FiatDeposit threshold=10",
+   "expect_tool": "strategy",
+   "expect_values": {
+    "feature": "successful_deposit_count_7d",
+    "event": "FiatDeposit",
+    "threshold": 10
+   }
+  },
+  {
+   "id": "holdout-8",
+   "query": "2023年度三表勾稽有没有问题",
+   "expect_tool": "statements",
+   "expect_values": {
+    "year": 2023
+   }
+  },
+  {
+   "id": "holdout-9",
+   "query": "检查一下2025年的现金流勾稽",
+   "expect_tool": "statements",
+   "expect_values": {
+    "year": 2025
+   }
+  },
+  {
+   "id": "holdout-10",
+   "query": "从2026/12/14开始每两周发行，共6期，期限91天",
+   "expect_tool": "issuance",
+   "expect_values": {
+    "start": "2026-12-14",
+    "frequency_days": 14,
+    "count": 6,
+    "term_days": 91
+   }
+  },
+  {
+   "id": "holdout-11",
+   "query": "排期的时候遇到国庆怎么办",
+   "expect_tool": "issuance",
+   "expect_values": {}
+  },
+  {
+   "id": "holdout-12",
+   "query": "什么是最大回撤？",
+   "expect_tool": null,
+   "expect_values": {}
+  },
+  {
+   "id": "holdout-13",
+   "query": "KYC是什么意思",
+   "expect_tool": null,
+   "expect_values": {}
+  },
+  {
+   "id": "holdout-14",
+   "query": "怎么理解周报里的区间收益率？",
+   "expect_tool": null,
+   "expect_values": {}
+  },
+  {
+   "id": "holdout-15",
+   "query": "帮我写个基金推荐",
+   "expect_tool": null,
+   "expect_values": {}
+  },
+  {
+   "id": "holdout-16",
+   "query": "净值和累计净值有什么区别",
+   "expect_tool": null,
+   "expect_values": {}
+  }
+ ]
+}

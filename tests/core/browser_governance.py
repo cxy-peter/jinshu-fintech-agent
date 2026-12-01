@@ -97,10 +97,45 @@ try:
         expect(skill.locator('.gate-list')).to_contain_text('! 留出集不退化')
         checks.append('replay_gates_rendered')
 
+        def ui_login(user):
+            if page.locator('#ws-logout').is_visible():
+                page.locator('#ws-logout').click()
+                expect(page.locator('#ws-login')).to_be_visible()
+            page.locator('#ws-user').fill(user); page.locator('#ws-pass').fill('demo-' + user); page.locator('#ws-login').click()
+            expect(page.locator('#ws-logout')).to_be_visible()
+
+        page.locator('[data-tab="operations"]').click()
+        for box in page.locator('[data-feedback]').all():
+            box.check()
+        page.locator('#lesson-tags').fill('顺延')
+        page.locator('#lesson-text').fill('先核对日历版本和覆盖范围，再判断是否顺延')
+        page.locator('#lesson-check').fill('日历是否覆盖到期日')
+        page.locator('#lesson-reason').fill('排期顺延类问题常漏查日历覆盖范围')
+        page.locator('#lesson-form button').click()
+        lesson = page.locator('#lesson-list .card').first
+        expect(lesson).to_contain_text('草稿')
+        expect(lesson.locator('.gate-list li')).to_have_count(6)
+        expect(lesson.locator('.gate-list')).to_contain_text('✓ 不背答案')
+        checks.append('lesson_card_drafted_with_gates')
+
+        ui_login('reviewer')
+        page.locator('[data-tab="operations"]').click()
+        page.locator('#lesson-list .card').first.get_by_role('button', name='审核启用').click()
+        expect(page.locator('#lesson-list .card').first).to_contain_text('在用')
+        checks.append('lesson_card_activated_by_other_account')
+
+        page.locator('[data-tab="library"]').click()
+        active = page.locator('#library-list .card', has_text='· active ·').first
+        active.get_by_role('button', name='下线').click()
+        expect(page.locator('#notice')).to_contain_text('请写明下线理由')
+        active.locator('input').last.fill('浏览器验收测试资料')
+        active.get_by_role('button', name='下线').click()
+        expect(page.locator('#library-list')).to_contain_text('已下线：浏览器验收测试资料')
+        checks.append('reviewer_withdraws_material')
         page.screenshot(path=str(Path(tempfile.gettempdir()) / 'jinshu-governance.png'), full_page=True)
         browser.close()
 finally:
     server.terminate()
 print(json.dumps({'passed': len(checks), 'checks': checks, 'page_errors': errors}, ensure_ascii=False))
-if errors or len(checks) != 3:
+if errors or len(checks) != 6:
     sys.exit(1)

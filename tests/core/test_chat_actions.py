@@ -204,3 +204,41 @@ def test_templates_respect_access_code():
     env = {'DEEPSEEK_API_KEY': KEY, 'JINSHU_ACCESS_CODE': 'correct-access-code'}
     with client(env=env) as c:
         assert c.get('/api/templates').status_code == 401
+
+
+# ---- routing ----
+
+def _seen(captured):
+    def handler(request):
+        captured.append(json.loads(request.content))
+        return answer('最大回撤指一段时间内从高点到低点的最大跌幅。')
+    return handler
+
+
+def test_quick_route_skips_retrieval_and_caps_tokens():
+    captured = []
+    with client(handler=_seen(captured)) as c:
+        d = c.post('/api/chat', json={'query': '什么是最大回撤？', 'consent': True, 'include_examples': True}).json()
+        assert d['route']['tier'] == 'quick' and d['retrieval']['skipped'] == 'quick_route' and d['sources'] == []
+        assert d['business_suggestions'] == [] and any('快答' in w for w in d['warnings'])
+        assert captured[0]['max_tokens'] == 700
+
+
+def test_concept_with_institutional_terms_still_retrieves():
+    captured = []
+    with client(handler=_seen(captured)) as c:
+        d = c.post('/api/chat', json={'query': '周报里的区间收益率怎么理解', 'consent': True, 'include_examples': True}).json()
+        assert d['route']['tier'] == 'knowledge' and 'skipped' not in d['retrieval']
+        assert d['business_suggestions'] == []  # a concept question gets no tool card
+
+
+def test_grounded_mode_never_takes_quick_path():
+    with client(handler=_seen([])) as c:
+        d = c.post('/api/chat', json={'query': '什么是最大回撤？', 'consent': True, 'answer_mode': 'grounded'}).json()
+        assert d['route']['tier'] == 'knowledge' and '+workspace_or_grounded' in d['route']['rule']
+
+
+def test_business_route_keeps_tool_card():
+    with client() as c:
+        d = c.post('/api/retrieve', json={'query': '从2026-11-09起，期限90天，每两周发行，共3期', 'consent': True}).json()
+        assert d['route']['tier'] == 'business' and d['business_suggestions'][0]['tool'] == 'issuance'

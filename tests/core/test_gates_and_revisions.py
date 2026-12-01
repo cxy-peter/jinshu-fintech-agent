@@ -148,3 +148,25 @@ def test_canary_rechecks_gates_at_release_time(env):
         login(c, 'reviewer')
         r = c.post('/api/skills/' + sid, json={'action': 'canary'})
         assert r.status_code == 200 and r.json()['rollout'] == 5
+
+
+def test_withdraw_removes_material_from_retrieval_and_flags_dependants(env):
+    with make(env) as c:
+        c.get('/api/workspace/bootstrap'); did = document(c); publish(c, did)
+        ids = feedback(c, did, ['排期开始日怎么填？'])
+        answer = chat(c)
+        login(c, 'editor')
+        assert c.post('/api/library/' + did + '/withdraw', json={'reason': '测试资料'}).status_code == 403
+        login(c, 'reviewer')
+        assert c.post('/api/library/' + did + '/withdraw', json={'reason': ' '}).status_code == 409
+        r = c.post('/api/library/' + did + '/withdraw', json={'reason': '线上验收测试资料'})
+        assert r.status_code == 200 and r.json()['status'] == 'withdrawn' and r.json()['withdrawn_by'] == 'reviewer'
+        assert c.post('/api/library/' + did + '/withdraw', json={'reason': '再次'}).status_code == 409
+        after = chat(c)
+        assert did not in {s['doc_id'] for s in after['sources']}
+        login(c, 'operations')
+        alerts = [a for a in c.get('/api/operations').json()['review_alerts'] if a['old_doc'] == did]
+        assert {a['kind'] for a in alerts} == {'feedback', 'conversations'} and all(a['withdrawn'] and a['new_doc'] is None for a in alerts)
+        assert any(a['target'] == ids[0] and '已下线' in a['summary'] for a in alerts)
+        stale = c.get('/api/conversations/' + answer['conversation_id']).json()['stale_sources']
+        assert stale and stale[0]['status'] == 'withdrawn' and stale[0]['new_version'] is None
