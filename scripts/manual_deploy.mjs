@@ -25,8 +25,10 @@ export function deployArguments(target, confirmation = '') {
   throw new Error('Unknown target');
 }
 
-function cli(args, cwd, {quiet=false}={}) {
-  const npxArgs = ['--yes', `vercel@${CLI_VERSION}`, ...args];
+function cli(args, cwd, {quiet=false, step='Vercel CLI', optional=false}={}) {
+  // JINSHU_VERCEL_DEBUG=1 adds --debug so a failure shows the request that failed.
+  const debug = process.env.JINSHU_VERCEL_DEBUG === '1' ? ['--debug'] : [];
+  const npxArgs = ['--yes', `vercel@${CLI_VERSION}`, ...args, ...debug];
   let command, commandArgs;
   if (process.platform === 'win32') {
     command = process.env.ComSpec || 'cmd.exe';
@@ -43,7 +45,10 @@ function cli(args, cwd, {quiet=false}={}) {
   if (result.error) throw new Error('Vercel CLI 无法启动，请检查 Node/npm 和网络。');
   if (result.status !== 0) {
     if (quiet && result.stderr) process.stderr.write(result.stderr);
-    throw new Error('Vercel CLI 失败；以上方原始错误为准。');
+    const hint = `「${step}」失败（退出码 ${result.status}）。` +
+      '如上方没有具体报错，可执行 set JINSHU_VERCEL_DEBUG=1 后重新运行 deploy_vercel.bat 查看详细请求。';
+    if (optional) { console.warn('提示：' + hint + ' 这一步只是只读核对，继续发布。'); return result; }
+    throw new Error('Vercel CLI 失败；以上方原始错误为准。' + hint);
   }
   return result;
 }
@@ -95,7 +100,7 @@ async function main() {
     } else {
       if (!process.stdin.isTTY) throw new Error('首次发布需要交互选择已有 Vercel 项目。');
       console.log('首次发布：请选择你已有的 Vercel 项目。建议选择现有工作台项目，不要新建重复项目。');
-      cli(['link'], staged);
+      cli(['link'], staged, {step: '关联项目 link'});
       const stagedLink = path.join(staged, '.vercel', 'project.json');
       if (!fs.existsSync(stagedLink)) throw new Error('没有生成有效的 Vercel 项目关联。');
       link = JSON.parse(fs.readFileSync(stagedLink, 'utf8'));
@@ -110,8 +115,8 @@ async function main() {
 
     // Read-only target check, then a dry run. Both fail before any real deployment.
     console.log('核对项目和部署配置…');
-    cli(['project', 'inspect', '--non-interactive'], staged);
-    cli(['deploy', '--dry'], staged);
+    cli(['project', 'inspect', '--non-interactive'], staged, {step: '项目核对 project inspect', optional: true});
+    cli(['deploy', '--dry'], staged, {step: '发布预检 deploy --dry'});
 
     let confirmation = '';
     if (target === 'production') {
@@ -124,7 +129,7 @@ async function main() {
       console.log('运行文件与配置检查通过，开始发布 Preview（模型连通性仍需上线后测试）…');
     }
 
-    cli(deployArguments(target, confirmation), staged);
+    cli(deployArguments(target, confirmation), staged, {step: target === 'production' ? '正式发布' : 'Preview 发布'});
     console.log('发布命令成功结束。请打开上方 URL，再检查 /api/status 和真实服务状态。');
   } finally {
     if (temporary) cleanupTemporary(temporary);
