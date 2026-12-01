@@ -1,5 +1,5 @@
 {
- "version": "11.5.0",
+ "version": "11.6.0",
  "compute": {
   "name": "工具计算金标",
   "total": 13,
@@ -94,7 +94,7 @@
   "param_cases": 30,
   "false_suggestion_rate": 0.0,
   "negative_cases": 14,
-  "median_ms": 0.042,
+  "median_ms": 0.051,
   "cases": [
    {
     "id": "dev-1",
@@ -105,7 +105,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 5.79
+    "ms": 5.884
    },
    {
     "id": "dev-2",
@@ -116,7 +116,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 1.281
+    "ms": 1.392
    },
    {
     "id": "dev-3",
@@ -127,7 +127,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.301
+    "ms": 0.382
    },
    {
     "id": "dev-4",
@@ -138,7 +138,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.036
+    "ms": 0.053
    },
    {
     "id": "dev-5",
@@ -149,7 +149,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.202
+    "ms": 0.318
    },
    {
     "id": "dev-6",
@@ -160,7 +160,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.031
+    "ms": 0.049
    },
    {
     "id": "dev-7",
@@ -171,7 +171,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.321
+    "ms": 0.582
    },
    {
     "id": "dev-8",
@@ -182,7 +182,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.12
+    "ms": 0.168
    },
    {
     "id": "dev-9",
@@ -193,7 +193,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.406
+    "ms": 0.669
    },
    {
     "id": "dev-10",
@@ -204,7 +204,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.044
+    "ms": 0.075
    },
    {
     "id": "dev-11",
@@ -215,7 +215,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.022
+    "ms": 0.049
    },
    {
     "id": "dev-12",
@@ -226,7 +226,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.03
+    "ms": 0.05
    },
    {
     "id": "dev-13",
@@ -237,7 +237,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.133
+    "ms": 0.223
    },
    {
     "id": "dev-14",
@@ -248,7 +248,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.025
+    "ms": 0.046
    },
    {
     "id": "dev-15",
@@ -259,7 +259,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.03
+    "ms": 0.051
    },
    {
     "id": "dev-16",
@@ -270,7 +270,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.046
+    "ms": 0.105
    },
    {
     "id": "dev-17",
@@ -281,7 +281,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.931
+    "ms": 1.124
    },
    {
     "id": "dev-18",
@@ -292,7 +292,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.032
+    "ms": 0.036
    },
    {
     "id": "dev-19",
@@ -303,7 +303,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.029
+    "ms": 0.034
    },
    {
     "id": "dev-20",
@@ -314,7 +314,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.028
+    "ms": 0.027
    },
    {
     "id": "h1-1",
@@ -325,7 +325,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.048
+    "ms": 0.055
    },
    {
     "id": "h1-2",
@@ -336,7 +336,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.68
+    "ms": 0.741
    },
    {
     "id": "h1-3",
@@ -347,7 +347,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.044
+    "ms": 0.056
    },
    {
     "id": "h1-4",
@@ -358,7 +358,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.024
+    "ms": 0.027
    },
    {
     "id": "h1-5",
@@ -369,7 +369,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.026
+    "ms": 0.03
    },
    {
     "id": "h1-6",
@@ -391,7 +391,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.047
+    "ms": 0.049
    },
    {
     "id": "h1-8",
@@ -402,7 +402,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.028
+    "ms": 0.039
    },
    {
     "id": "h1-9",
@@ -413,7 +413,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.023
+    "ms": 0.034
    },
    {
     "id": "h1-10",
@@ -424,7 +424,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.042
+    "ms": 0.07
    },
    {
     "id": "h1-11",
@@ -435,7 +435,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.028
+    "ms": 0.039
    },
    {
     "id": "h1-12",
@@ -446,7 +446,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.031
+    "ms": 0.06
    },
    {
     "id": "h1-13",
@@ -457,7 +457,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.161
+    "ms": 0.278
    },
    {
     "id": "h1-14",
@@ -468,7 +468,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.024
+    "ms": 0.037
    },
    {
     "id": "h1-15",
@@ -479,7 +479,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.051
+    "ms": 0.044
    },
    {
     "id": "h1-16",
@@ -490,7 +490,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.032
+    "ms": 0.042
    },
    {
     "id": "h2-1",
@@ -501,7 +501,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.044
+    "ms": 0.112
    },
    {
     "id": "h2-2",
@@ -512,7 +512,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.064
+    "ms": 0.103
    },
    {
     "id": "h2-3",
@@ -523,7 +523,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.062
+    "ms": 0.077
    },
    {
     "id": "h2-4",
@@ -534,7 +534,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.262
+    "ms": 0.371
    },
    {
     "id": "h2-5",
@@ -545,7 +545,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.035
+    "ms": 0.049
    },
    {
     "id": "h2-6",
@@ -556,7 +556,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.025
+    "ms": 0.039
    },
    {
     "id": "h2-7",
@@ -567,7 +567,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.184
+    "ms": 0.33
    },
    {
     "id": "h2-8",
@@ -578,7 +578,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.028
+    "ms": 0.049
    },
    {
     "id": "h2-9",
@@ -589,7 +589,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.176
+    "ms": 0.173
    },
    {
     "id": "h2-10",
@@ -600,7 +600,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.091
+    "ms": 0.054
    },
    {
     "id": "h2-11",
@@ -611,7 +611,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.189
+    "ms": 0.201
    },
    {
     "id": "h2-12",
@@ -622,7 +622,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.045
+    "ms": 0.046
    },
    {
     "id": "h2-13",
@@ -633,7 +633,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.037
+    "ms": 0.039
    },
    {
     "id": "h2-14",
@@ -644,7 +644,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.029
+    "ms": 0.032
    },
    {
     "id": "h2-15",
@@ -655,7 +655,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.028
+    "ms": 0.026
    },
    {
     "id": "h2-16",
@@ -666,7 +666,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.028
+    "ms": 0.034
    },
    {
     "id": "h2-17",
@@ -677,7 +677,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.027
+    "ms": 0.028
    },
    {
     "id": "h2-18",
@@ -688,7 +688,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.019
+    "ms": 0.021
    }
   ]
  },
@@ -700,7 +700,7 @@
   "param_cases": 9,
   "false_suggestion_rate": 0.0,
   "negative_cases": 6,
-  "median_ms": 0.041,
+  "median_ms": 0.042,
   "cases": [
    {
     "id": "h3-1",
@@ -711,7 +711,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.119
+    "ms": 0.133
    },
    {
     "id": "h3-2",
@@ -722,7 +722,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.06
+    "ms": 0.221
    },
    {
     "id": "h3-3",
@@ -735,7 +735,7 @@
      "product_name"
     ],
     "conflicting": [],
-    "ms": 0.053
+    "ms": 1.129
    },
    {
     "id": "h3-4",
@@ -746,7 +746,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.059
+    "ms": 1.374
    },
    {
     "id": "h3-5",
@@ -757,7 +757,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.055
+    "ms": 0.103
    },
    {
     "id": "h3-6",
@@ -768,7 +768,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.022
+    "ms": 0.042
    },
    {
     "id": "h3-7",
@@ -779,7 +779,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.02
+    "ms": 0.032
    },
    {
     "id": "h3-8",
@@ -792,7 +792,7 @@
      "decision_stage"
     ],
     "conflicting": [],
-    "ms": 0.025
+    "ms": 0.034
    },
    {
     "id": "h3-9",
@@ -803,7 +803,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.022
+    "ms": 0.029
    },
    {
     "id": "h3-10",
@@ -814,7 +814,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.046
+    "ms": 0.066
    },
    {
     "id": "h3-11",
@@ -825,7 +825,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.03
+    "ms": 0.031
    },
    {
     "id": "h3-12",
@@ -838,7 +838,7 @@
      "year"
     ],
     "conflicting": [],
-    "ms": 0.041
+    "ms": 0.035
    },
    {
     "id": "h3-13",
@@ -871,7 +871,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.023
+    "ms": 0.024
    },
    {
     "id": "h3-16",
@@ -882,7 +882,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.071
+    "ms": 0.047
    },
    {
     "id": "h3-17",
@@ -893,7 +893,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.058
+    "ms": 0.032
    },
    {
     "id": "h3-18",
@@ -904,7 +904,7 @@
     "params_ok": true,
     "missing_or_wrong": [],
     "conflicting": [],
-    "ms": 0.037
+    "ms": 0.078
    }
   ]
  },

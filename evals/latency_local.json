@@ -1,0 +1,77 @@
+{
+  "target": "in-process (no network, file store)",
+  "requests_per_endpoint": 40,
+  "model_calls": 0,
+  "results": [
+    {
+      "endpoint": "status",
+      "n": 40,
+      "p50_ms": 1.2,
+      "p95_ms": 1.8,
+      "max_ms": 8.7,
+      "mean_ms": 1.4,
+      "errors": 0,
+      "rate_limited": 0
+    },
+    {
+      "endpoint": "templates",
+      "n": 40,
+      "p50_ms": 2.3,
+      "p95_ms": 3.0,
+      "max_ms": 4.7,
+      "mean_ms": 2.4,
+      "errors": 0,
+      "rate_limited": 0
+    },
+    {
+      "endpoint": "suggest",
+      "n": 40,
+      "p50_ms": 2.4,
+      "p95_ms": 2.6,
+      "max_ms": 3.9,
+      "mean_ms": 2.4,
+      "errors": 0,
+      "rate_limited": 0
+    },
+    {
+      "endpoint": "sql_asset_run",
+      "n": 40,
+      "p50_ms": 7.2,
+      "p95_ms": 8.7,
+      "max_ms": 9.5,
+      "mean_ms": 7.4,
+      "errors": 0,
+      "rate_limited": 0
+    },
+    {
+      "endpoint": "tool_issuance",
+      "n": 40,
+      "p50_ms": 2.3,
+      "p95_ms": 3.0,
+      "max_ms": 5.1,
+      "mean_ms": 2.4,
+      "errors": 0,
+      "rate_limited": 0
+    },
+    {
+      "endpoint": "tool_benchmark",
+      "n": 40,
+      "p50_ms": 5.1,
+      "p95_ms": 5.8,
+      "max_ms": 6.2,
+      "mean_ms": 5.1,
+      "errors": 0,
+      "rate_limited": 0
+    },
+    {
+      "endpoint": "mcp_tools_list",
+      "n": 40,
+      "p50_ms": 2.0,
+      "p95_ms": 2.5,
+      "max_ms": 3.6,
+      "mean_ms": 2.1,
+      "errors": 0,
+      "rate_limited": 0
+    }
+  ]
+}

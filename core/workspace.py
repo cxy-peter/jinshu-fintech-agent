@@ -60,6 +60,22 @@ class LessonIn(Input):
 class LessonAction(Input):
     action:Literal['activate','retire']
     note:str=Field(default='',max_length=200)
+class SqlParam(Input):
+    name:str=Field(pattern=r'^[A-Za-z_][A-Za-z0-9_]{0,30}$')
+    meaning:str=Field(min_length=1,max_length=80)
+    example:str=Field(max_length=80)
+class SqlAssetIn(Input):
+    name:str=Field(min_length=2,max_length=80)
+    description:str=Field(min_length=1,max_length=500)
+    tags:list[str]=Field(default_factory=list,max_length=8)
+    params:list[SqlParam]=Field(default_factory=list,max_length=12)
+    sql:str=Field(min_length=6,max_length=20000)
+    parent:str|None=Field(default=None,max_length=40)
+class SqlRun(Input):
+    params:dict=Field(default_factory=dict)
+class SqlDecision(Input):
+    action:Literal['publish','retire']
+    note:str=Field(default='',max_length=200)
 class AlertReview(Input):
     note:str=Field(default='',max_length=300)
 class Action(Input):
@@ -255,6 +271,53 @@ def install(app,authorize,env=None,clock=time.monotonic):
     @app.post('/api/review-alerts/{aid}')
     async def review_alert(aid:str,d:AlertReview,request:Request,c=Depends(authorize)):
         return await store.mutate(lambda s:g.resolve_alert(s,aid,g.actor(s,request),d.note))
+
+    @app.get('/api/sql-assets')
+    async def sql_asset_list(request:Request,q:str='',tag:str='',c=Depends(authorize)):
+        from . import sql_assets as sa
+        s=await store.read()
+        if not any(a.get('builtin') for a in s.get('sql_assets',{}).values()):
+            await store.mutate(sa.seed); s=await store.read()
+        who=g.actor(s,request)
+        return {'assets':sa.search(s,who,q[:100],tag[:40]),'actor':who and who['role'],
+                'scope':'线上只保存查询定义与元数据，只在合成数据上运行；业务数据不上传。'}
+
+    @app.post('/api/sql-assets')
+    async def sql_asset_submit(d:SqlAssetIn,request:Request,c=Depends(authorize)):
+        from . import sql_assets as sa
+        return await store.mutate(lambda s:sa.submit(s,g.actor(s,request),d.name,d.description,d.tags,[p.model_dump() for p in d.params],d.sql,d.parent))
+
+    @app.post('/api/sql-assets/{aid}/run')
+    async def sql_asset_run(aid:str,d:SqlRun,request:Request,c=Depends(authorize)):
+        from . import sql_assets as sa
+        import asyncio, sqlite3
+        s=await store.read();asset=s.get('sql_assets',{}).get(aid);who=g.actor(s,request)
+        if not asset or (asset['status']!='published' and not (who and (who['username']==asset['author'] or who['role']=='reviewer'))):
+            raise HTTPException(404,'查询不存在')
+        values={p['name']:d.params.get(p['name'],p['example']) for p in asset['params']}
+        try:result=await asyncio.to_thread(sa.run,asset['sql'],values)
+        except sqlite3.Error as exc:raise ValueError('运行失败：'+str(exc)[:160]) from None
+        def bump(st):
+            st['sql_assets'][aid]['runs']=st['sql_assets'][aid].get('runs',0)+1;return True
+        await store.mutate(bump)
+        return result|{'params':values,'asset':aid,'model_called':False}
+
+    @app.get('/api/sql-assets/{aid}/export')
+    async def sql_asset_export(aid:str,request:Request,c=Depends(authorize)):
+        from . import sql_assets as sa
+        s=await store.read();asset=s.get('sql_assets',{}).get(aid)
+        if not asset or asset['status'] not in ('published','superseded'):raise HTTPException(404,'只能导出已发布的查询')
+        def bump(st):
+            st['sql_assets'][aid]['exports']=st['sql_assets'][aid].get('exports',0)+1;return True
+        await store.mutate(bump)
+        from fastapi.responses import Response
+        return Response(sa.export_text(asset),media_type='text/plain; charset=utf-8',
+                        headers={'Content-Disposition':f'attachment; filename="sql-asset-{aid[:12]}-v{asset["version"]}.sql"'})
+
+    @app.post('/api/sql-assets/{aid}')
+    async def sql_asset_decide(aid:str,d:SqlDecision,request:Request,c=Depends(authorize)):
+        from . import sql_assets as sa
+        return await store.mutate(lambda s:sa.decide(s,aid,g.actor(s,request),d.action,d.note))
 
     @app.post('/api/lessons')
     async def propose_lesson(d:LessonIn,request:Request,c=Depends(authorize)):

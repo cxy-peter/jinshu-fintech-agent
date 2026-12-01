@@ -600,6 +600,46 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
         return {'tool': d.tool, 'reports': reports, 'absent_files': absent, 'model_called': False,
                 'note': '只检查格式、必填、类型与主键重复；不保存数据。'}
 
+    @app.post('/mcp')
+    async def mcp_endpoint(request: Request, c=Depends(authorize)):
+        # Streamable-HTTP MCP, JSON responses only; read-only tools on synthetic data.
+        from . import mcp_server
+        if not auth_budget.consume('mcp:' + identity(request), model=False, per_minute=60):
+            raise HTTPException(429, 'MCP 请求过于频繁。')
+        try:
+            body = await request.json()
+        except ValueError:
+            return JSONResponse({'jsonrpc': '2.0', 'id': None, 'error': {'code': -32700, 'message': 'Parse error'}}, 400)
+        if isinstance(body, list):
+            if not body or len(body) > 20:
+                return JSONResponse({'jsonrpc': '2.0', 'id': None, 'error': {'code': -32600, 'message': 'Invalid Request'}}, 400)
+            out = [r for r in [await asyncio.to_thread(mcp_server.handle, m) for m in body] if r is not None]
+            return JSONResponse(out) if out else Response(status_code=202)
+        out = await asyncio.to_thread(mcp_server.handle, body)
+        return JSONResponse(out) if out is not None else Response(status_code=202)
+
+    @app.get('/mcp')
+    async def mcp_info():
+        return JSONResponse({'transport': 'streamable-http (POST JSON-RPC 2.0)', 'tools': 8, 'read_only': True,
+                             'data': '只在合成示例数据或内置日历上运行'}, 405, headers={'Allow': 'POST'})
+
+    @app.get('/api/suggest')
+    async def suggest_endpoint(request: Request, q: str = '', kind: str = '', c=Depends(authorize)):
+        from . import suggest
+        from .templates import load_csv
+        items = []
+        if kind in ('', 'product'):
+            items += [{'value': r['产品编码'], 'label': r['产品全称'], 'kind': 'product'} for r in load_csv('products.csv')]
+        if kind in ('', 'document', 'sql'):
+            state = await request.app.state.workspace_store.read()
+            if kind in ('', 'document'):
+                items += [{'value': d['title'], 'label': d.get('department', ''), 'kind': 'document'}
+                          for d in state.get('documents', {}).values() if d.get('status') == 'active']
+            if kind in ('', 'sql'):
+                items += [{'value': a['name'], 'label': ' '.join(a['tags']), 'kind': 'sql'}
+                          for a in state.get('sql_assets', {}).values() if a['status'] == 'published']
+        return {'items': suggest.rank(q[:60], items), 'note': '近似匹配只作提示，不会自动替换你输入的内容。'}
+
     @app.get('/api/templates')
     async def templates(c=Depends(authorize)):
         from .templates import catalog as template_catalog
