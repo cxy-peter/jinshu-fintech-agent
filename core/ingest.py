@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 
 from . import qa_notes
 
@@ -56,10 +57,27 @@ def self_test(pages: list[dict], entries: list[dict]) -> dict:
             'accuracy': round(sum(rows) / len(rows), 4) if rows else None}
 
 
+def _squash(line: str) -> str:
+    return re.sub(r'\s+', ' ', line).strip()
+
+
+def image_pages(pages: list[dict], minimum: int = 15) -> list[int]:
+    """Pages whose only text is the running header/footer or a page number: the content is an image."""
+    counts = Counter(_squash(line) for p in pages for line in {_squash(x) for x in p['text'].splitlines()} if _squash(line))
+    repeated = {line for line, n in counts.items() if n >= max(3, len(pages) // 2)}
+    out = []
+    for p in pages:
+        body = [_squash(x) for x in p['text'].splitlines()]
+        chars = sum(len(re.sub(r'\s', '', x)) for x in body if x and x not in repeated and not re.fullmatch(r'\d{1,4}', x))
+        if chars < minimum:
+            out.append(p['page'])
+    return out
+
+
 def report(pages: list[dict], entries: list[dict], method: str) -> dict:
     body = _body_chars(pages) or 1
     covered = sum(len(e['answer']) + len(e['title']) for e in entries)
-    empty_pages = [p['page'] for p in pages if len(p['text'].strip()) < 15]
+    empty_pages = image_pages(pages)
     test = self_test(pages, entries) if entries else {'method': None, 'questions': 0, 'correct': 0, 'accuracy': None}
     flags = []
     coverage = round(min(1.0, covered / body), 4)
@@ -68,7 +86,7 @@ def report(pages: list[dict], entries: list[dict], method: str) -> dict:
     if test['accuracy'] is not None and test['accuracy'] < 0.95:
         flags.append({'kind': 'self_test', 'detail': f"自测 {test['correct']}/{test['questions']}，低于 95%"})
     if empty_pages:
-        flags.append({'kind': 'ocr_needed', 'detail': f'{len(empty_pages)} 页没有文字层，需要本地 OCR 后重新导入'})
+        flags.append({'kind': 'ocr_needed', 'detail': f'{len(empty_pages)} 页只有页眉、页码或零星文字，正文是图片，需要本地 OCR 后重新导入'})
     return {'method': method, 'entries': len(entries), 'coverage': coverage, 'self_test': test,
             'pages': len(pages), 'pages_without_text': empty_pages[:50], 'flags': flags,
             'ready': bool(entries) and not any(f['kind'] in ('self_test',) for f in flags)}

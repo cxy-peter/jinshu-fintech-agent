@@ -6,6 +6,7 @@
   let cloudReady=false,localReady=false;
   function ingestionPanel(d){
     const r=d.ingestion,box=text('div','','ingestion card');const t=r.self_test||{};
+    if(r.method==='lecture_index'){box.append(text('p',`课程视频索引 · ${r.lectures} 讲 · 提问时在回答下方列出相关讲次（只含文件名与时长）`,'muted'));return box;}
     box.append(text('p',`导入报告 · ${({rules:'规则切分',rules_insufficient:'规则未能切分（按整页检索）',model:'模型划分并逐字核验'})[r.method]||r.method} · ${r.entries} 个条目 · 覆盖正文 ${Math.round((r.coverage||0)*100)}% · 自测 ${t.correct??0}/${t.questions??0}（${t.method==='table_of_contents'?'按目录回查':'按标题回查'}）`,'muted'));
     if(r.method==='rules_insufficient'){const out=text('p','','muted');box.append(text('p','规则没能识别出条目结构。可以让 DeepSeek 只划分条目边界（正文由程序从原文逐字截取并核验），每次处理 4 页。','muted'),
       button('用 DeepSeek 划分条目',async()=>{let res;do{res=await post(`/api/private-library/${encodeURIComponent(d.id)}/segment`);out.textContent=`已处理 ${res.pages_done||0}/${res.pages_total||'?'} 页，条目 ${res.entries}，本批退回 ${(res.rejected||[]).length} 条`;}while(!res.done);await refresh();}),out);}

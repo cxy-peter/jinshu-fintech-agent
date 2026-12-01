@@ -286,6 +286,15 @@ def create_app(*, env=None, transport=None, clock=time.monotonic):
     @app.post('/api/chat')
     @app.post('/api/ask')
     async def chat(d: Chat, request: Request, c=Depends(authorize)):
+        result = await answer(d, request, c)
+        if d.use_private_library and isinstance(result, dict):
+            # Uploaded course-video indexes: point to the lecture that covers this subject.
+            lectures = await private_library.lookup_lectures(workspace, d.query, request)
+            if lectures:
+                result['related_lectures'] = lectures
+        return result
+
+    async def answer(d: Chat, request: Request, c):
         if not d.consent:
             raise HTTPException(403, '请先确认内容可以发送到 DeepSeek。')
         start = time.monotonic()

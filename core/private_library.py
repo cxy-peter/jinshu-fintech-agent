@@ -115,6 +115,42 @@ async def load_entries(ref, row):
     return _entry_cache[key]
 
 
+def lecture_index_from(raw: bytes, name: str):
+    """A JSON course-video index made by scripts/build_lecture_index.py, or None."""
+    if not name.lower().endswith('.json') or len(raw) > MAX_FILE:
+        return None
+    from . import lecture_index
+    try:
+        obj = json.loads(raw.decode('utf-8-sig'))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return lecture_index.validate(obj) if lecture_index.is_index(obj) else None
+
+
+async def lookup_lectures(store, query, request, state=None):
+    """Which lecture in this browser's uploaded course indexes covers the question's subject."""
+    from . import lecture_index
+    oid = g.owner(request)
+    if not oid:
+        return []
+    state = state if state is not None else await store.read()
+    ref = ReferenceStore(store)
+    found = []
+    for row in visible(state, oid):
+        blob = row.get('lectures_blob')
+        if not blob:
+            continue
+        key = blob + ':' + row['revision']
+        if key not in _entry_cache:
+            data = await ref.get(blob)
+            _entry_cache[key] = json.loads(gzip.decompress(data)) if data else []
+            while len(_entry_cache) > 16:
+                _entry_cache.popitem(last=False)
+        found += [{'label': x['label'], 'file': x['file'], 'doc_title': row['title'], 'doc_id': row['id']}
+                  for x in lecture_index.lookup(query, _entry_cache[key])]
+    return found[:3]
+
+
 async def lookup_entries(store, query, request, state=None):
     """Entries in this browser's private notes whose heading the question names."""
     from . import qa_notes
@@ -167,7 +203,7 @@ def visible(state, oid):
 
 
 def public_record(row):
-    return {k: v for k, v in row.items() if k not in {'owner', 'blob', 'original_blob', 'entries_blob', 'entry_hits'}}
+    return {k: v for k, v in row.items() if k not in {'owner', 'blob', 'original_blob', 'entries_blob', 'entry_hits', 'lectures_blob'}}
 
 
 async def document_index(store, row):
@@ -364,7 +400,13 @@ def install(app, store, authorize):
         raw = b''.join(parts)
         if len(raw) != row['size'] or hashlib.sha256(raw).hexdigest() != row['sha256']:
             raise ValueError('文件SHA256校验失败。')
-        pages, warnings, location = await asyncio.to_thread(parse_document, raw, row['name'])
+        lectures = lecture_index_from(raw, row['name'])
+        if lectures is not None:
+            from .lecture_index import label as lecture_label
+            pages = [{'page': 1, 'text': '\n'.join(lecture_label(x) for x in lectures)}]
+            warnings, location = ['课程视频索引：只含文件名与时长，用于回答“在哪一讲”，不含课程内容。'], 'logical_text_section'
+        else:
+            pages, warnings, location = await asyncio.to_thread(parse_document, raw, row['name'])
         did = 'private_' + identifier
         pack = {'documents': [{'id': did, 'title': row['name'], 'status': 'active', 'pages': pages}]}
         compressed = gzip.compress(json.dumps(pack, ensure_ascii=False).encode(), mtime=0)
@@ -378,7 +420,16 @@ def install(app, store, authorize):
                   'warnings': warnings, 'imported_at': g.now(), 'origin': 'private_cloud'}
         # Generic import pipeline: rule segmentation, self-test and exception flags.
         from . import ingest
-        entries, report = await asyncio.to_thread(ingest.rule_entries, pages)
+        if lectures is not None:
+            entries = []
+            report = {'method': 'lecture_index', 'entries': 0, 'lectures': len(lectures), 'coverage': None,
+                      'self_test': {'method': None, 'questions': 0, 'correct': 0, 'accuracy': None},
+                      'pages': 1, 'pages_without_text': [], 'flags': [], 'ready': True}
+            record['lectures'] = len(lectures)
+            record['lectures_blob'] = 'private_lectures:' + did
+            await ref.put(record['lectures_blob'], gzip.compress(json.dumps(lectures, ensure_ascii=False).encode(), mtime=0))
+        else:
+            entries, report = await asyncio.to_thread(ingest.rule_entries, pages)
         record['ingestion'] = report
         record['entries'] = len(entries)
         record['review'] = [review_item(f['kind'], f['detail']) for f in report['flags']]
