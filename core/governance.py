@@ -178,7 +178,7 @@ def binding(state,skill):
 
 def lineage(state,department):
     """Most recent skill in the department that was ever released (active or rolled back)."""
-    released=[k for k in state['skills'].values() if k['department']==department and k['status'] in ('active','rolled_back')]
+    released=[k for k in state['skills'].values() if k['department']==department and k['status'] in ('active','rolled_back','superseded')]
     return max(released,key=lambda k:k['created_at'],default=None)
 
 def fingerprint(skill):
@@ -198,7 +198,7 @@ def propose(state,who,feedback_ids,top_k,terms,template,reason=''):
     parent=lineage(state,department)
     skill=dict(id=uid(),author=who['username'],department=department,terms=terms,top_k=top_k,template=template,
         status='draft',rollout=0,feedback_ids=[c['id'] for c in cases],created_at=now(),replay=None,
-        reason=reason.strip()[:300],parent=parent['id'] if parent else None)
+        reason=reason.strip()[:300],parent=parent['id'] if parent else None,version=(parent.get('version') or 1)+1 if parent else 1)
     skill['sha256']=fingerprint(skill)
     state['skills'][skill['id']]=skill
     audit(state,'skill_proposed',who['username'],skill_id=skill['id'])
@@ -237,7 +237,7 @@ def evaluate(state,skill):
     regressed=[c['query'] for c in holdout if c['baseline_hit'] and not c['candidate_hit']]
     source_text='\n'.join(c['text'] for c in rows)
     unsupported=[t for t in skill['terms'] if t not in source_text]
-    released=sum(1 for k in state['skills'].values() if k['department']==skill['department'] and k['status'] in ('active','rolled_back') and k['id']!=skill['id'])
+    released=sum(1 for k in state['skills'].values() if k['department']==skill['department'] and k['status'] in ('active','rolled_back','superseded') and k['id']!=skill['id'])
     max_step=max(1,4//(1+released)); step=abs(skill['top_k']-BASE_TOP_K)
     bound=binding(state,skill)
     gates=[
@@ -272,20 +272,53 @@ def replay(state,sid,who):
     audit(state,'skill_replay',who['username'],skill_id=sid,passed=e['passed'])
     return skill
 
+def _restorable(state,skill):
+    """A previously released version can serve again only if its replay still matches current material."""
+    if not skill.get('replay') or not skill['replay'].get('passed'): return '该版本没有通过的回放记录'
+    if skill['replay']['binding']!=binding(state,skill): return '该版本回放时依据的资料或样本已变化，需要重新回放'
+    failed=[x['label'] for x in evaluate(state,skill)['gates'] if x['blocking'] and not x['passed']]
+    return '门控复核未通过：'+'、'.join(failed) if failed else None
+
 def release(state,sid,who,action):
     require(who,'reviewer')
     skill=state['skills'].get(sid)
     if not skill: raise ValueError('候选不存在')
     if skill['author']==who['username']: raise PermissionError('候选发布需要另一位审核人')
+    dept_active=[s for s in state['skills'].values() if s['status']=='active' and s['department']==skill['department'] and s['id']!=sid]
     if action=='rollback':
         if skill['status']!='active': raise ValueError('候选没有在运行')
-        skill.update(status='rolled_back',rollout=0)
+        skill.update(status='rolled_back',last_rollout=skill['rollout'],rollout=0,rolled_back_at=now())
+        # Return to the version that was serving right before this one, if it is still valid.
+        previous=next((k for k in state['skills'].values() if k.get('superseded_by')==sid and k['status']=='superseded'),None)
+        if previous:
+            problem=_restorable(state,previous)
+            if problem:
+                skill['restore_note']=f"上一版本 v{previous.get('version') or 1} 未恢复：{problem}；当前回到基线"
+            else:
+                previous.update(status='active',rollout=previous.get('last_rollout') or 5,restored_at=now(),restored_by=who['username'])
+                previous.pop('superseded_by',None)
+                skill['restore_note']=f"已恢复上一版本 v{previous.get('version') or 1}，流量 {previous['rollout']}%"
+                audit(state,'skill_restored',who['username'],skill_id=previous['id'],from_skill=sid,rollout=previous['rollout'])
+        else:
+            skill['restore_note']='没有在它之前运行的版本，回到基线'
+    elif action=='restore':
+        if skill['status'] not in ('rolled_back','superseded'): raise ValueError('只有已回滚或已被替代的版本可以恢复')
+        if dept_active: raise ValueError('同部门已有运行中的策略，请先回滚它（回滚会自动恢复它的上一版本）')
+        problem=_restorable(state,skill)
+        if problem: raise ValueError(problem)
+        skill.pop('superseded_by',None)
+        skill.update(status='active',rollout=5,reviewer=who['username'],restored_at=now(),restored_by=who['username'])
     elif action=='canary':
         if skill['status']!='evaluated' or not skill['replay']['passed']: raise ValueError('回放门控未全部通过（至少三个不同且有人工目标标注的问题），不能灰度')
         if skill['replay']['binding']!=binding(state,skill): raise ValueError('资料、样本或候选发生变化，请重新回放')
         failed=[x['label'] for x in evaluate(state,skill)['gates'] if x['blocking'] and not x['passed']]
         if failed: raise ValueError('门控在发布时复核未通过：'+'、'.join(failed)+'；请重新回放')
-        if any(s['status']=='active' and s['department']==skill['department'] for s in state['skills'].values()): raise ValueError('同部门已有灰度策略，请先回滚旧策略')
+        if dept_active:
+            current=dept_active[0]
+            if current['id']!=skill.get('parent'): raise ValueError('同部门已有灰度策略，且不是本候选的上一版本；请先回滚旧策略')
+            # The new version replaces its parent; the parent is kept so rollback can return to it.
+            current.update(status='superseded',superseded_by=sid,last_rollout=current['rollout'],rollout=0)
+            audit(state,'skill_superseded',who['username'],skill_id=current['id'],by=sid)
         skill.update(status='active',rollout=5,reviewer=who['username'])
     elif action=='promote':
         if skill['status']!='active' or skill['replay']['binding']!=binding(state,skill): raise ValueError('策略或资料已变，请重新回放')
@@ -293,6 +326,8 @@ def release(state,sid,who,action):
         if min(metrics[g]['n'] for g in ('control','treatment'))<5: raise ValueError('每组至少五个不同浏览器标识明确反馈后才允许扩量；不是实名用户或统计显著性证明')
         if metrics['treatment']['rate']<metrics['control']['rate']: raise ValueError('处理组低于基线，请先检查或回滚')
         steps=[5,20,50,100];skill['rollout']=steps[min(steps.index(skill['rollout'])+1,3)]
+    else:
+        raise ValueError('未知操作')
     audit(state,'skill_'+action,who['username'],skill_id=sid,rollout=skill['rollout'])
     return skill
 

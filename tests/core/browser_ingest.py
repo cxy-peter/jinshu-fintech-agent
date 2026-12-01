@@ -49,9 +49,23 @@ try:
             body:JSON.stringify({query:'什么是巨额赎回？',consent:true,use_private_library:true})});return r.json();}""")
         assert result['entry_answer'] and '巨额赎回是本测试资料中的合成定义' in result['answer'], result
         checks.append('direct_answer_from_entry')
+
+        from core import lecture_index
+        idx_path = Path(data.name) / '课程视频索引.json'
+        idx_path.write_text(json.dumps(lecture_index.build([('基础班 财管/第09章 理财产品/第61讲 申购、巨额赎回.mp4', 3720.0)],
+                                                           {'基础班 财管': 'CPA财管'}), ensure_ascii=False), encoding='utf-8')
+        page.locator('#cloud-files').set_input_files(str(idx_path))
+        expect(page.locator('#cloud-list')).to_contain_text('课程视频索引 · 1 讲', timeout=20000)
+        page.locator('[data-tab="chat"]').click()
+        page.locator('#use-private-cloud').check()
+        page.locator('#query').fill('什么是巨额赎回？')
+        page.locator('#consent').check()
+        page.locator('#send').click()
+        expect(page.locator('.related-lectures').last).to_contain_text('第09章 理财产品 · 第61讲 申购、巨额赎回', timeout=20000)
+        checks.append('related_lecture_shown_under_answer')
         browser.close()
 finally:
     server.terminate()
 print(json.dumps({'passed': len(checks), 'checks': checks, 'page_errors': errors}, ensure_ascii=False))
-if errors or len(checks) != 2:
+if errors or len(checks) != 3:
     sys.exit(1)
