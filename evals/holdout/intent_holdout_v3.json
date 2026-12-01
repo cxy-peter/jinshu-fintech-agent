@@ -1,0 +1,147 @@
+{
+ "description": "留出集 v3：2026-12-01 在加入通用词表匹配后、运行任何评测前写定；规则不得针对它修改。",
+ "cases": [
+  {
+   "id": "h3-1",
+   "query": "下个季度要发新品，2027-04-06第一期，之后每周一期，总共六期，期限35天",
+   "expect_tool": "issuance",
+   "expect_values": {
+    "start": "2027-04-06",
+    "frequency_days": 7,
+    "count": 6,
+    "term_days": 35
+   }
+  },
+  {
+   "id": "h3-2",
+   "query": "能不能帮我算下发行日期：2027-05-10开始，双周发行，4期，期限120天",
+   "expect_tool": "issuance",
+   "expect_values": {
+    "start": "2027-05-10",
+    "frequency_days": 14,
+    "count": 4,
+    "term_days": 120
+   }
+  },
+  {
+   "id": "h3-3",
+   "query": "“安享六个月”这款的发行公告草稿帮我生成，2027-06-01起每周发行2期，期限182天",
+   "expect_tool": "material_fill",
+   "expect_values": {
+    "product_name": "安享六个月",
+    "start": "2027-06-01",
+    "frequency_days": 7,
+    "count": 2,
+    "term_days": 182
+   }
+  },
+  {
+   "id": "h3-4",
+   "query": "拿SIM0006跟可比产品比较收益和回撤，2026-06-01到2026-08-30",
+   "expect_tool": "wealth_benchmark",
+   "expect_values": {
+    "product": "SIM0006",
+    "start": "2026-06-01",
+    "end": "2026-08-30"
+   }
+  },
+  {
+   "id": "h3-5",
+   "query": "帮我看看这个产品在同类里的分位，产品编码SIM0002，2026-07-01至2026-08-30",
+   "expect_tool": "wealth_benchmark",
+   "expect_values": {
+    "product": "SIM0002",
+    "start": "2026-07-01",
+    "end": "2026-08-30"
+   }
+  },
+  {
+   "id": "h3-6",
+   "query": "周报导出来收益率都是百分号，帮忙统一一下格式",
+   "expect_tool": "weekly_report",
+   "expect_values": {}
+  },
+  {
+   "id": "h3-7",
+   "query": "这份周报有两行登记编码一样，检查下是不是重复",
+   "expect_tool": "weekly_report",
+   "expect_values": {}
+  },
+  {
+   "id": "h3-8",
+   "query": "开户到第3个节点时风险测评结果能用吗",
+   "expect_tool": "onboarding",
+   "expect_values": {
+    "decision_stage": 3
+   }
+  },
+  {
+   "id": "h3-9",
+   "query": "KEP案件有几封邮件对不上号，帮我匹配一下",
+   "expect_tool": "kep",
+   "expect_values": {}
+  },
+  {
+   "id": "h3-10",
+   "query": "新加一条风控策略候选：feature=successful_deposit_count_7d，event=FiatDeposit，threshold=7",
+   "expect_tool": "strategy",
+   "expect_values": {
+    "feature": "successful_deposit_count_7d",
+    "event": "FiatDeposit",
+    "threshold": 7
+   }
+  },
+  {
+   "id": "h3-11",
+   "query": "检查下2025年资产负债表和现金流量表是否勾稽",
+   "expect_tool": "statements",
+   "expect_values": {
+    "year": 2025
+   }
+  },
+  {
+   "id": "h3-12",
+   "query": "期末现金和现金流对不上，看看2024年的数据",
+   "expect_tool": "statements",
+   "expect_values": {
+    "year": 2024
+   }
+  },
+  {
+   "id": "h3-13",
+   "query": "理财产品的募集期是什么意思",
+   "expect_tool": null,
+   "expect_values": {}
+  },
+  {
+   "id": "h3-14",
+   "query": "开放式和封闭式理财有什么区别",
+   "expect_tool": null,
+   "expect_values": {}
+  },
+  {
+   "id": "h3-15",
+   "query": "什么是夏普比率",
+   "expect_tool": null,
+   "expect_values": {}
+  },
+  {
+   "id": "h3-16",
+   "query": "解释一下资产负债表",
+   "expect_tool": null,
+   "expect_values": {}
+  },
+  {
+   "id": "h3-17",
+   "query": "理财子公司和银行理财部有什么不同",
+   "expect_tool": null,
+   "expect_values": {}
+  },
+  {
+   "id": "h3-18",
+   "query": "现在适合买什么理财",
+   "expect_tool": null,
+   "expect_values": {}
+  }
+ ]
+}

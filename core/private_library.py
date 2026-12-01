@@ -95,6 +95,66 @@ def parse_document(data: bytes, name: str):
     return pages, warnings, location
 
 
+_entry_cache = OrderedDict()
+
+
+def review_item(kind, detail, **extra):
+    return {'id': uuid.uuid4().hex[:12], 'kind': kind, 'detail': detail, 'status': 'open', 'at': g.now(), **extra}
+
+
+async def load_entries(ref, row):
+    blob = row.get('entries_blob')
+    if not blob:
+        return []
+    key = blob + ':' + row['revision'] + ':' + str(row.get('entries'))
+    if key not in _entry_cache:
+        data = await ref.get(blob)
+        _entry_cache[key] = json.loads(gzip.decompress(data)) if data else []
+        while len(_entry_cache) > 16:
+            _entry_cache.popitem(last=False)
+    return _entry_cache[key]
+
+
+async def lookup_entries(store, query, request, state=None):
+    """Entries in this browser's private notes whose heading the question names."""
+    from . import qa_notes
+    oid = g.owner(request)
+    if not oid:
+        return []
+    state = state if state is not None else await store.read()
+    ref = ReferenceStore(store)
+    found = []
+    for row in visible(state, oid):
+        if not row.get('entries'):
+            continue
+        for e in qa_notes.lookup(query, await load_entries(ref, row)):
+            open_fix = (row.get('corrections') or {}).get(e['key'])
+            found.append({**e, 'doc_id': row['id'], 'doc_title': row['title'], 'version': row['revision'],
+                          'location_kind': row['location_kind'], 'open_correction': open_fix})
+    if not found:
+        return []
+    top = max(len(f['key']) for f in found)
+    return [f for f in found if len(f['key']) == top][:3]
+
+
+async def record_hits(store, request, hits):
+    """Count answers served from each entry; frequently used entries get one spot-check item."""
+    from .ingest import SAMPLE_AFTER_HITS
+    oid = g.owner(request)
+    def bump(state):
+        for h in hits:
+            row = state.get('private_documents', {}).get(h['doc_id'])
+            if not row or row['owner'] != oid:
+                continue
+            counts = row.setdefault('entry_hits', {})
+            counts[h['key']] = counts.get(h['key'], 0) + 1
+            if counts[h['key']] == SAMPLE_AFTER_HITS:
+                row.setdefault('review', []).append(review_item(
+                    'sample', f"“{h['title']}”已被直接引用 {SAMPLE_AFTER_HITS} 次，建议抽查一次原文是否有误", title=h['title'], page=h['page']))
+        return True
+    await store.mutate(bump)
+
+
 def owner(request):
     oid = g.owner(request)
     if not oid:
@@ -107,7 +167,7 @@ def visible(state, oid):
 
 
 def public_record(row):
-    return {k: v for k, v in row.items() if k not in {'owner', 'blob', 'original_blob'}}
+    return {k: v for k, v in row.items() if k not in {'owner', 'blob', 'original_blob', 'entries_blob', 'entry_hits'}}
 
 
 async def document_index(store, row):
@@ -224,6 +284,16 @@ class Part(Input):
     data: str = Field(min_length=1, max_length=68000)
 
 
+class ReviewNote(Input):
+    note: str = Field(default='', max_length=300)
+
+
+class Correction(Input):
+    key: str = Field(min_length=1, max_length=120)
+    title: str = Field(default='', max_length=120)
+    note: str = Field(min_length=1, max_length=300)
+
+
 class Claim(Input):
     token: str = Field(min_length=40, max_length=100)
 
@@ -306,6 +376,21 @@ def install(app, store, authorize):
                   'original_blob': 'private_original:' + did, 'original_available': True,
                   'characters': sum(len(p['text']) for p in pages), 'location_kind': location,
                   'warnings': warnings, 'imported_at': g.now(), 'origin': 'private_cloud'}
+        # Generic import pipeline: rule segmentation, self-test and exception flags.
+        from . import ingest
+        entries, report = await asyncio.to_thread(ingest.rule_entries, pages)
+        record['ingestion'] = report
+        record['entries'] = len(entries)
+        record['review'] = [review_item(f['kind'], f['detail']) for f in report['flags']]
+        if entries:
+            others = []
+            for other in visible(await store.read(), row['owner']):
+                if other.get('entries'):
+                    others.append((other['title'], await load_entries(ref, other)))
+            record['review'] += [review_item('conflict', c['detail'], title=c['title'], page=c['page'])
+                                 for c in ingest.conflicts(entries, others)]
+            record['entries_blob'] = 'private_entries:' + did
+            await ref.put(record['entries_blob'], gzip.compress(json.dumps(entries, ensure_ascii=False).encode(), mtime=0))
         await ref.put(record['blob'], compressed)
         await ref.put(record['original_blob'], raw)
         def save(state):
@@ -320,6 +405,48 @@ def install(app, store, authorize):
         saved = await store.mutate(save)
         await document_index(store, saved)
         return {'document': public_record(saved), 'model_called': False, 'shared': False}
+
+    @app.get('/api/private-library/{did}/ingestion')
+    async def ingestion(did: str, request: Request, c=Depends(authorize)):
+        row = next((d for d in visible(await store.read(), owner(request)) if d['id'] == did), None)
+        if not row:
+            raise HTTPException(404, '个人资料不存在。')
+        entries = await load_entries(ref, row)
+        return {'document': row['title'], 'report': row.get('ingestion'), 'review': row.get('review', []),
+                'entries': [{'title': e['title'], 'page': e['page'], 'section': e['section'], 'chapter': e['chapter'],
+                             'key': e['key'], 'correction': (row.get('corrections') or {}).get(e['key'])} for e in entries[:400]],
+                'model_called': False}
+
+    @app.post('/api/private-library/{did}/review/{rid}')
+    async def resolve(did: str, rid: str, d: ReviewNote, request: Request, c=Depends(authorize)):
+        oid = owner(request)
+        def apply(state):
+            row = state.get('private_documents', {}).get(did)
+            if not row or row['owner'] != oid:
+                raise HTTPException(404, '个人资料不存在。')
+            item = next((x for x in row.get('review', []) if x['id'] == rid), None)
+            if not item or item['status'] != 'open':
+                raise ValueError('复核项不存在或已处理。')
+            if not d.note.strip():
+                raise ValueError('请写明复核结论。')
+            item.update(status='resolved', note=d.note.strip()[:300], resolved_at=g.now())
+            if item['kind'] == 'correction':
+                (row.get('corrections') or {}).pop(item.get('key'), None)
+            return item
+        return await store.mutate(apply)
+
+    @app.post('/api/private-library/{did}/corrections')
+    async def correct(did: str, d: Correction, request: Request, c=Depends(authorize)):
+        oid = owner(request)
+        def apply(state):
+            row = state.get('private_documents', {}).get(did)
+            if not row or row['owner'] != oid:
+                raise HTTPException(404, '个人资料不存在。')
+            row.setdefault('corrections', {})[d.key] = d.note.strip()[:300]
+            item = review_item('correction', f'用户纠错：{d.note.strip()[:200]}', key=d.key, title=d.title)
+            row.setdefault('review', []).append(item)
+            return item
+        return await store.mutate(apply)
 
     @app.delete('/api/private-library/{did}')
     async def remove(did: str, request: Request, c=Depends(authorize)):

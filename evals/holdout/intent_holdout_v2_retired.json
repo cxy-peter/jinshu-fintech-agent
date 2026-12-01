@@ -1,0 +1,149 @@
+{
+ "description": "留出集 v2：2026-12-01 在修完 v1 暴露的问题后、运行任何评测前写定；规则不得针对它修改。",
+ "cases": [
+  {
+   "id": "h2-1",
+   "query": "请按双周节奏安排发行，首期2027-01-04，产品期限182天，总共5期",
+   "expect_tool": "issuance",
+   "expect_values": {
+    "start": "2027-01-04",
+    "frequency_days": 14,
+    "term_days": 182,
+    "count": 5
+   }
+  },
+  {
+   "id": "h2-2",
+   "query": "2027年2月1日起每周一期，共8期，期限28天，帮我排一下",
+   "expect_tool": "issuance",
+   "expect_values": {
+    "start": "2027-02-01",
+    "frequency_days": 7,
+    "count": 8,
+    "term_days": 28
+   }
+  },
+  {
+   "id": "h2-3",
+   "query": "给“稳盈三号”做一份发行材料：2027-03-01开始，每两周一期，3期，期限90天",
+   "expect_tool": "material_fill",
+   "expect_values": {
+    "product_name": "稳盈三号",
+    "start": "2027-03-01",
+    "frequency_days": 14,
+    "count": 3,
+    "term_days": 90
+   }
+  },
+  {
+   "id": "h2-4",
+   "query": "WM1001这只产品和同类比一下，区间2026-06-01到2026-08-30",
+   "expect_tool": "wealth_benchmark",
+   "expect_values": {
+    "product": "WM1001",
+    "start": "2026-06-01",
+    "end": "2026-08-30"
+   }
+  },
+  {
+   "id": "h2-5",
+   "query": "产品对标：SIM0004，2026-06-01至2026-08-30",
+   "expect_tool": "wealth_benchmark",
+   "expect_values": {
+    "product": "SIM0004",
+    "start": "2026-06-01",
+    "end": "2026-08-30"
+   }
+  },
+  {
+   "id": "h2-6",
+   "query": "周报里登记编码前面的0丢了，帮我检查下",
+   "expect_tool": "weekly_report",
+   "expect_values": {}
+  },
+  {
+   "id": "h2-7",
+   "query": "看看这批月报数据有没有缺失和重复",
+   "expect_tool": "weekly_report",
+   "expect_values": {}
+  },
+  {
+   "id": "h2-8",
+   "query": "开户第1阶段能用客户的职业信息吗",
+   "expect_tool": "onboarding",
+   "expect_values": {
+    "decision_stage": 1
+   }
+  },
+  {
+   "id": "h2-9",
+   "query": "邮件和案件对不上，帮我核一下哪些没找到",
+   "expect_tool": "kep",
+   "expect_values": {}
+  },
+  {
+   "id": "h2-10",
+   "query": "feature=successful_deposit_count_7d event=FiatDeposit threshold=3，帮我看看这个策略候选",
+   "expect_tool": "strategy",
+   "expect_values": {
+    "feature": "successful_deposit_count_7d",
+    "event": "FiatDeposit",
+    "threshold": 3
+   }
+  },
+  {
+   "id": "h2-11",
+   "query": "2026年度财务报表三张表能不能对上",
+   "expect_tool": "statements",
+   "expect_values": {
+    "year": 2026
+   }
+  },
+  {
+   "id": "h2-12",
+   "query": "核对2024年现金流和期末现金",
+   "expect_tool": "statements",
+   "expect_values": {
+    "year": 2024
+   }
+  },
+  {
+   "id": "h2-13",
+   "query": "帮我把下个月的发行排期做一下，每两周一次",
+   "expect_tool": "issuance",
+   "expect_values": {
+    "frequency_days": 14
+   }
+  },
+  {
+   "id": "h2-14",
+   "query": "什么是开放式理财产品？",
+   "expect_tool": null,
+   "expect_values": {}
+  },
+  {
+   "id": "h2-15",
+   "query": "FOF是什么",
+   "expect_tool": null,
+   "expect_values": {}
+  },
+  {
+   "id": "h2-16",
+   "query": "久期和凸性有什么区别",
+   "expect_tool": null,
+   "expect_values": {}
+  },
+  {
+   "id": "h2-17",
+   "query": "我想了解下理财子公司是做什么的",
+   "expect_tool": null,
+   "expect_values": {}
+  },
+  {
+   "id": "h2-18",
+   "query": "周报里的规模万元是什么意思",
+   "expect_tool": null,
+   "expect_values": {}
+  }
+ ]
+}
